@@ -7,6 +7,8 @@ import type {
   KingdomId,
   LegendaryHeroDef,
   MapSizeId,
+  MapThemeDef,
+  MapThemeId,
   ResourceDef,
   SpecialtyId,
   TerrainType,
@@ -18,9 +20,61 @@ import type {
 export const SEASONS = ['Printemps', 'Été', 'Automne', 'Hiver'] as const;
 
 export const MAP_DIMENSIONS: Record<MapSizeId, { width: number; height: number; label: string; duration: string; rivals: number; waves: number; armadaPerWave: number }> = {
-  compact: { width: 26, height: 18, label: 'Compacte', duration: '~45 min', rivals: 1, waves: 2, armadaPerWave: 2 },
-  standard: { width: 34, height: 24, label: 'Standard', duration: '~1 h 30', rivals: 2, waves: 3, armadaPerWave: 3 },
-  large: { width: 42, height: 30, label: 'Grande', duration: '~2 h 30', rivals: 2, waves: 4, armadaPerWave: 4 },
+  skirmish: { width: 22, height: 16, label: 'Escarmouche', duration: '~30 min', rivals: 1, waves: 2, armadaPerWave: 2 },
+  compact: { width: 28, height: 20, label: 'Compacte', duration: '~50 min', rivals: 1, waves: 2, armadaPerWave: 2 },
+  standard: { width: 36, height: 26, label: 'Standard', duration: '~1 h 30', rivals: 2, waves: 3, armadaPerWave: 3 },
+  epic: { width: 46, height: 34, label: 'Épique', duration: '~2 h 30', rivals: 2, waves: 4, armadaPerWave: 4 },
+};
+
+export const MAP_THEME_LIST: MapThemeId[] = [
+  'aethelgard',
+  'archipelago',
+  'fjords',
+  'delta',
+  'inland_sea',
+];
+
+export const MAP_THEMES: Record<MapThemeId, MapThemeDef> = {
+  aethelgard: {
+    id: 'aethelgard',
+    name: "Côtes d'Aethelgard",
+    subtitle: 'Continent Classique',
+    description: 'Vaste continent boisé à l’ouest, rivages découpés et chaînes d’argent.',
+    highlight: 'Équilibrée · Idéale pour débuter',
+    previewSeed: 404,
+  },
+  archipelago: {
+    id: 'archipelago',
+    name: "Archipel d'Émeraude",
+    subtitle: 'Îles & Détroits',
+    description: 'Chapelet d’îles fertiles séparées par des détroits poissonneux et navigables.',
+    highlight: 'Maîtrise navale · Ports abondants',
+    previewSeed: 707,
+  },
+  fjords: {
+    id: 'fjords',
+    name: 'Fjords de Mithril',
+    subtitle: 'Cimes du Nord',
+    description: 'Profonds fjords maritimes bordés de forêts denses et de sommets riches en minerai.',
+    highlight: '+40 % Fer & Mithril · Défense naturelle',
+    previewSeed: 909,
+  },
+  delta: {
+    id: 'delta',
+    name: 'Delta des Arcanes',
+    subtitle: 'Fleuves & Ruines',
+    description: 'Grand réseau fluvial, prairies d’herboristes, marais lumineux et vestiges anciens.',
+    highlight: '+35 % Donjons & Herbes · Alchimie',
+    previewSeed: 512,
+  },
+  inland_sea: {
+    id: 'inland_sea',
+    name: "Mer d'Or",
+    subtitle: 'Bassin Royal',
+    description: 'Terres en croissant entourant une mer intérieure stratégique bordée de rivaux.',
+    highlight: 'Rivalité côtière · Commerce rapide',
+    previewSeed: 321,
+  },
 };
 
 export const TILE_OFFSETS: ReadonlyArray<{ dx: number; dy: number; label: string }> = [

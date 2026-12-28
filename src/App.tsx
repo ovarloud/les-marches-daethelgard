@@ -16,6 +16,7 @@ import { KingdomSelect } from './components/KingdomSelect';
 import { MapCanvas } from './components/MapCanvas';
 import { OldWorldModal } from './components/OldWorldModal';
 import { TitleScreen } from './components/TitleScreen';
+import { TutorialOverlay } from './components/TutorialOverlay';
 import { soundEngine } from './game/audio';
 import { UNIT_DEFS } from './game/constants';
 import {
@@ -54,7 +55,7 @@ import {
   parseImportedSave,
   saveToSlot,
 } from './game/storage';
-import type { GameState, KingdomId, MapSizeId } from './game/types';
+import type { GameState, KingdomId, MapSizeId, MapThemeId } from './game/types';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -151,10 +152,10 @@ export const App: React.FC = () => {
     setMuted(nextMuted);
   };
 
-  const handleStartNew = (kingdomId: KingdomId, mapSize: MapSizeId, tutorial: boolean) => {
+  const handleStartNew = (kingdomId: KingdomId, mapSize: MapSizeId, tutorial: boolean, mapTheme: MapThemeId) => {
     soundEngine.unlock();
     soundEngine.playHorn();
-    const fresh = createNewGame(kingdomId, mapSize, tutorial);
+    const fresh = createNewGame(kingdomId, mapSize, tutorial, undefined, mapTheme);
     setGame(fresh);
     autoSave(fresh);
     setHasAutoSave(true);
@@ -404,7 +405,21 @@ export const App: React.FC = () => {
             }}
             onNextUnit={handleNextUnit}
             onEndTurn={handleEndTurn}
-            onDismissTutorial={() => mutate((d) => { d.tutorialStep = 5; })}
+          />
+
+          <TutorialOverlay
+            state={game}
+            onStartGuide={() => {
+              soundEngine.playParchment();
+              mutate((d) => { d.tutorialStep = 1; });
+            }}
+            onAdvanceStep={() => {
+              soundEngine.playParchment();
+              mutate((d) => { d.tutorialStep = Math.min(7, d.tutorialStep + 1); });
+            }}
+            onSkip={() => {
+              mutate((d) => { d.tutorialStep = 7; });
+            }}
           />
 
           {notice && <div className="toast-notice">{notice}</div>}
@@ -524,7 +539,18 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {modal === 'grimoire' && <GrimoireModal onClose={() => setModal(null)} />}
+      {modal === 'grimoire' && (
+        <GrimoireModal
+          onClose={() => setModal(null)}
+          onRestartTutorial={screen === 'playing' && game ? () => {
+            setModal(null);
+            mutate((d) => {
+              d.config.tutorialEnabled = true;
+              d.tutorialStep = 0;
+            });
+          } : undefined}
+        />
+      )}
 
       {modal === 'install' && (
         <InstallModal

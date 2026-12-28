@@ -27,6 +27,7 @@ import type {
   GoodId,
   KingdomId,
   MapSizeId,
+  MapThemeId,
   SpecialtyId,
   Tile,
   Unit,
@@ -170,10 +171,11 @@ export function createNewGame(
   kingdomId: KingdomId,
   mapSize: MapSizeId,
   tutorialEnabled = true,
-  seed?: number
+  seed?: number,
+  mapTheme: MapThemeId = 'aethelgard'
 ): GameState {
   const finalSeed = seed ?? Math.floor(Math.random() * 1_000_000) + 101;
-  const world = generateWorld(mapSize, finalSeed);
+  const world = generateWorld(mapSize, finalSeed, mapTheme);
   const kdef = KINGDOMS[kingdomId];
   const prices = {} as Record<GoodId, number>;
   for (const g of RESOURCE_LIST) {
@@ -190,7 +192,7 @@ export function createNewGame(
     turn: 1,
     year: 1180,
     seasonIndex: 0,
-    config: { kingdomId, mapSize, tutorialEnabled },
+    config: { kingdomId, mapSize, mapTheme, tutorialEnabled },
     width: world.width,
     height: world.height,
     tiles: world.tiles,
@@ -238,7 +240,7 @@ export function createNewGame(
     activeVillageId: null,
     activeDungeon: null,
     activeRoyalDemand: null,
-    tutorialStep: tutorialEnabled ? 0 : 5,
+    tutorialStep: tutorialEnabled ? 0 : 7,
     chronicle: [],
     stats: {
       dungeonsExplored: 0,
@@ -632,8 +634,8 @@ export function moveUnit(state: GameState, unitId: string, tx: number, ty: numbe
     return { ok: true, message: 'Vous approchez d’un village autochtone.' };
   }
 
-  // Tutorial step 1: moved ship
-  if (state.tutorialStep === 0 && isShip) state.tutorialStep = 1;
+  // Tutorial step 1 -> 2: moved ship
+  if (state.tutorialStep === 1 && isShip) state.tutorialStep = 2;
 
   return { ok: true, message: `${unit.name} avance vers ${TERRAIN_META[tile.terrain].label}.` };
 }
@@ -654,7 +656,7 @@ export function disembarkUnit(state: GameState, passengerId: string, tx: number,
   state.selectedUnitId = passenger.id;
   recomputeVisibility(state);
 
-  if (state.tutorialStep <= 1) state.tutorialStep = 2;
+  if (state.tutorialStep >= 1 && state.tutorialStep <= 2) state.tutorialStep = 3;
 
   if (tile.dungeonId && !tile.dungeonExplored) {
     const idx = parseInt(tile.dungeonId.split('_')[1] || '1', 10) % DUNGEON_EVENTS.length;
@@ -790,6 +792,7 @@ export function autoAssignBastion(state: GameState, bastionId: string): void {
   for (const c of sorted) {
     autoAssignSingleColonist(state, b, c);
   }
+  if (state.tutorialStep === 4) state.tutorialStep = 5;
 }
 
 export function foundBastion(state: GameState, unitId: string, customName?: string): { ok: boolean; message: string; bastionId?: string } {
@@ -855,10 +858,11 @@ export function foundBastion(state: GameState, unitId: string, customName?: stri
   tile.bastionId = b.id;
   state.bastions.push(b);
   state.units = state.units.filter((u) => u.id !== unit.id);
+  const prevStep = state.tutorialStep;
   autoAssignBastion(state, b.id);
+  state.tutorialStep = prevStep >= 1 && prevStep <= 3 ? 4 : prevStep;
   state.selectedUnitId = null;
   state.activeBastionId = b.id;
-  if (state.tutorialStep <= 2) state.tutorialStep = 3;
   recomputeVisibility(state);
   addChronicle(state, `Le bastion de ${name} est fondé ! Les bannières flottent au vent.`, 'gold');
   return { ok: true, message: `Bastion « ${name} » fondé.`, bastionId: b.id };
@@ -882,7 +886,7 @@ export function assignColonist(
     if (occupant) occupant.assignment = { kind: 'idle' };
   }
   col.assignment = { ...assignment };
-  if (state.tutorialStep === 3) state.tutorialStep = 4;
+  if (state.tutorialStep === 4) state.tutorialStep = 5;
   return { ok: true, message: `${col.name} réaffecté.` };
 }
 
@@ -1672,7 +1676,7 @@ export function endTurn(state: GameState): void {
 
   runAiTurns(state);
   recomputeVisibility(state);
-  if (state.tutorialStep === 4) state.tutorialStep = 5;
+  if (state.tutorialStep === 5) state.tutorialStep = 6;
   checkEndConditions(state);
 }
 

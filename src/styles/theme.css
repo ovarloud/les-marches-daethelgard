@@ -626,6 +626,56 @@ button:focus-visible {
   50% { box-shadow: 0 0 0 8px rgba(242, 207, 120, 0); }
 }
 
+.map-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.minimap-wrap {
+  position: fixed;
+  left: calc(10px + var(--safe-left));
+  bottom: calc(86px + var(--safe-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.minimap-canvas {
+  border-radius: 9px;
+  border: 2px solid var(--gold-dark);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  background: #d4bd8f;
+}
+
+.tutorial-card {
+  position: fixed;
+  top: calc(58px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  width: min(94vw, 540px);
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+
+.biome-card {
+  min-height: 92px;
+}
+
+.workshop-card {
+  min-height: 58px;
+}
+
+@media (max-width: 1020px) {
+  .map-theme-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .kingdom-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -639,6 +689,9 @@ button:focus-visible {
 }
 
 @media (max-width: 640px) {
+  .map-theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .hud-icon-btn .btn-label {
     display: none;
   }
@@ -667,12 +720,20 @@ button:focus-visible {
   .modal-body {
     padding: 12px;
   }
-  .tutorial-banner {
-    top: calc(92px + var(--safe-top));
+  .tutorial-banner,
+  .tutorial-card {
+    top: calc(96px + var(--safe-top));
     font-size: 0.78rem;
   }
   .map-controls {
     bottom: calc(134px + var(--safe-bottom));
+  }
+  .minimap-wrap {
+    bottom: calc(134px + var(--safe-bottom));
+  }
+  .minimap-canvas {
+    width: 132px;
+    height: 92px;
   }
   .toast-notice {
     bottom: calc(138px + var(--safe-bottom));

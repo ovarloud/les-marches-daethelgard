@@ -14,13 +14,13 @@ import {
   resolveDungeonChoice,
   resolveRoyalDemand,
 } from '../src/game/engine';
-import { MAP_DIMENSIONS } from '../src/game/constants';
+import { MAP_DIMENSIONS, MAP_THEME_LIST } from '../src/game/constants';
 import { parseImportedSave } from '../src/game/storage';
 
 describe('Les Marches d’Aethelgard — Moteur de jeu', () => {
-  it('génère des cartes valides sur les 3 tailles (côtes, haute mer, villages, donjons)', () => {
-    for (const size of ['compact', 'standard', 'large'] as const) {
-      const state = createNewGame('aldor', size, true, 42);
+  it('génère des cartes valides sur les 4 tailles et les 5 thèmes de mondes', () => {
+    for (const size of ['skirmish', 'compact', 'standard', 'epic'] as const) {
+      const state = createNewGame('aldor', size, true, 42, 'aethelgard');
       const dims = MAP_DIMENSIONS[size];
       expect(state.width).toBe(dims.width);
       expect(state.height).toBe(dims.height);
@@ -32,7 +32,27 @@ describe('Les Marches d’Aethelgard — Moteur de jeu', () => {
       const ship = state.units.find((u) => u.id === state.selectedUnitId);
       expect(ship).toBeDefined();
       expect(getPassengers(state, ship!.id).length).toBe(2);
+      expect(state.tutorialStep).toBe(0);
     }
+
+    for (const theme of MAP_THEME_LIST) {
+      const state = createNewGame('emerald', 'compact', false, 123, theme);
+      expect(state.config.mapTheme).toBe(theme);
+      expect(state.tutorialStep).toBe(7);
+      const landTiles = state.tiles.flat().filter((t) => t.terrain !== 'high_seas' && t.terrain !== 'ocean' && t.terrain !== 'coast');
+      expect(landTiles.length).toBeGreaterThan(30);
+    }
+  });
+
+  it('normalise proprement une ancienne sauvegarde (large -> epic, mapTheme absent)', () => {
+    const legacy = createNewGame('aldor', 'compact', false, 11, 'aethelgard');
+    const raw = JSON.stringify({
+      ...legacy,
+      config: { kingdomId: 'aldor', mapSize: 'large', tutorialEnabled: false },
+    });
+    const parsed = parseImportedSave(raw);
+    expect(parsed?.config.mapSize).toBe('epic');
+    expect(parsed?.config.mapTheme).toBe('aethelgard');
   });
 
   it('applique les bonus asymétriques des 4 royaumes', () => {

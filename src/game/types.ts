@@ -1,6 +1,17 @@
 export type KingdomId = 'aldor' | 'forges' | 'griffon' | 'emerald';
 
-export type MapSizeId = 'compact' | 'standard' | 'large';
+export type MapSizeId = 'skirmish' | 'compact' | 'standard' | 'epic';
+
+export type MapThemeId = 'aethelgard' | 'archipelago' | 'fjords' | 'delta' | 'inland_sea';
+
+export interface MapThemeDef {
+  id: MapThemeId;
+  name: string;
+  subtitle: string;
+  description: string;
+  highlight: string;
+  previewSeed: number;
+}
 
 export type TerrainType =
   | 'high_seas'
@@ -255,6 +266,7 @@ export interface ChronicleEntry {
 export interface GameConfig {
   kingdomId: KingdomId;
   mapSize: MapSizeId;
+  mapTheme: MapThemeId;
   tutorialEnabled: boolean;
 }
 
@@ -289,7 +301,7 @@ export interface GameState {
   activeVillageId: string | null;
   activeDungeon: ActiveDungeonModal | null;
   activeRoyalDemand: RoyalDemand | null;
-  tutorialStep: number; // 0..5, 5 = done
+  tutorialStep: number; // 0 = intro modal, 1..6 = guided steps, 7 = done
   chronicle: ChronicleEntry[];
   stats: {
     dungeonsExplored: number;

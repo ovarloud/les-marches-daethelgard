@@ -187,7 +187,7 @@ export const BastionListModal: React.FC<{
   );
 };
 
-export const GrimoireModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const GrimoireModal: React.FC<{ onClose: () => void; onRestartTutorial?: () => void }> = ({ onClose, onRestartTutorial }) => {
   const [tab, setTab] = useState<'bases' | 'econ' | 'roi' | 'heros'>('bases');
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -238,6 +238,14 @@ export const GrimoireModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               </>
             )}
           </div>
+
+          {onRestartTutorial && (
+            <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="btn-gold" style={{ minHeight: 38, fontSize: '0.78rem' }} onClick={onRestartTutorial}>
+                Relancer le tutoriel
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Anchor, Coins, Compass, Crown, Ship, UserPlus, X } from 'lucide-react';
 import {
+  KINGDOMS,
   RESOURCE_LIST,
   RESOURCES,
   SPECIALTY_HIRE_COST,
@@ -8,6 +9,7 @@ import {
   UNIT_DEFS,
 } from '../game/constants';
 import { getPassengers, getShipSlotsUsed } from '../game/engine';
+import { getResourceIconUrl, getSpecialtyPortraitUrl, getUnitSpriteUrl } from '../game/sprites';
 import type { GameState, GoodId, SpecialtyId, UnitType } from '../game/types';
 
 interface OldWorldModalProps {
@@ -33,6 +35,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
   );
   const [shipId, setShipId] = useState<string>(docked[0]?.id ?? '');
   const activeShip = docked.find((u) => u.id === shipId) ?? docked[0];
+  const k = KINGDOMS[state.config.kingdomId];
 
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -60,7 +63,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
             </div>
           )}
 
-          {/* Ships in harbor & transit */}
+          {/* Fleet */}
           <div className="card-soft">
             <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>
               <Ship size={15} style={{ verticalAlign: 'middle', marginRight: 5 }} />
@@ -74,10 +77,13 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {docked.map((u) => (
                   <div key={u.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: 8, borderRadius: 8, background: activeShip?.id === u.id ? '#fff1cb' : 'rgba(255,255,255,0.55)', border: '1px solid rgba(140,98,32,0.4)' }}>
-                    <button onClick={() => setShipId(u.id)} style={{ textAlign: 'left', flex: 1 }}>
-                      <div className="font-display" style={{ fontWeight: 700, fontSize: '0.84rem' }}>{u.name}</div>
-                      <div style={{ fontSize: '0.73rem', color: 'var(--ink-soft)' }}>
-                        Cales : {getShipSlotsUsed(state, u)}/{u.cargoCapacity} · {getPassengers(state, u.id).length} passager(s)
+                    <button onClick={() => setShipId(u.id)} style={{ textAlign: 'left', flex: 1, display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <img src={getUnitSpriteUrl(u.type, k.color, k.accent)} alt="" width={44} height={44} />
+                      <div>
+                        <div className="font-display" style={{ fontWeight: 700, fontSize: '0.84rem' }}>{u.name}</div>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--ink-soft)' }}>
+                          Cales : {getShipSlotsUsed(state, u)}/{u.cargoCapacity} · {getPassengers(state, u.id).length} passager(s)
+                        </div>
                       </div>
                     </button>
                     <button className="btn-emerald" style={{ minHeight: 38, fontSize: '0.76rem' }} onClick={() => onDepart(u.id)}>
@@ -94,7 +100,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
             )}
           </div>
 
-          {/* Market */}
+          {/* Illustrated Market */}
           <div>
             <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>
               Marché Royal
@@ -107,8 +113,11 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
                 const aboard = activeShip?.cargo[g] ?? 0;
                 return (
                   <div key={g} className="card-soft" style={{ padding: 9, opacity: boycotted ? 0.55 : 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', fontWeight: 700 }}>
-                      <span>{r.symbol} {r.label}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', fontWeight: 700, gap: 6 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <img src={getResourceIconUrl(g)} alt="" width={24} height={24} />
+                        {r.label}
+                      </span>
                       <span style={{ color: 'var(--gold-dark)' }}>{price} or</span>
                     </div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--ink-soft)', margin: '3px 0 6px' }}>
@@ -138,7 +147,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
             </div>
           </div>
 
-          {/* Quays & Specialists */}
+          {/* Quays & Specialists with Illustrated Portraits & Ships */}
           <div className="bastion-layout">
             <div className="card-soft">
               <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: '0.86rem' }}>
@@ -156,10 +165,11 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
                       key={`${spec}_${idx}`}
                       className="btn-emerald"
                       disabled={!activeShip}
-                      style={{ minHeight: 38, fontSize: '0.74rem' }}
+                      style={{ minHeight: 40, fontSize: '0.74rem', gap: 6, paddingLeft: 6 }}
                       onClick={() => onRecruit('dock', idx, activeShip?.id)}
                     >
-                      + {SPECIALTY_LABELS[spec]}
+                      <img src={getSpecialtyPortraitUrl(spec)} alt="" width={26} height={26} style={{ borderRadius: '50%' }} />
+                      {SPECIALTY_LABELS[spec]}
                     </button>
                   ))}
                 </div>
@@ -168,7 +178,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
               <h3 className="font-display" style={{ margin: '12px 0 8px', fontSize: '0.86rem' }}>
                 Chantier Naval Royal
               </h3>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                 {(['caravel', 'merchant_ship', 'galleon'] as UnitType[]).map((st) => {
                   const def = UNIT_DEFS[st];
                   return (
@@ -176,10 +186,12 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
                       key={st}
                       className="btn-wood"
                       disabled={state.gold < (def.costGold ?? 999)}
-                      style={{ minHeight: 38, fontSize: '0.74rem' }}
+                      style={{ flexDirection: 'column', padding: '6px 4px', fontSize: '0.68rem', minHeight: 74, gap: 2 }}
                       onClick={() => onRecruit('ship', st)}
                     >
-                      {def.label} ({def.costGold} or)
+                      <img src={getUnitSpriteUrl(st, k.color, k.accent)} alt="" width={40} height={40} />
+                      <span>{def.label.split(' ')[0]}</span>
+                      <span style={{ color: 'var(--gold-bright)' }}>{def.costGold} or</span>
                     </button>
                   );
                 })}
@@ -190,7 +202,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
               <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: '0.86rem' }}>
                 Engager un Maître Spécialiste
               </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
                 {HIRE_SPECS.map((spec) => {
                   const cost = SPECIALTY_HIRE_COST[spec] ?? 180;
                   return (
@@ -198,10 +210,13 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
                       key={spec}
                       className="btn-wood"
                       disabled={!activeShip || state.gold < cost}
-                      style={{ minHeight: 38, padding: '6px 8px', fontSize: '0.72rem', justifyContent: 'space-between' }}
+                      style={{ minHeight: 42, padding: '4px 8px', fontSize: '0.72rem', justifyContent: 'space-between', gap: 6 }}
                       onClick={() => onRecruit('specialist', spec, activeShip?.id)}
                     >
-                      <span>{SPECIALTY_LABELS[spec].replace('Maître ', '')}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <img src={getSpecialtyPortraitUrl(spec)} alt="" width={26} height={26} style={{ borderRadius: '50%' }} />
+                        {SPECIALTY_LABELS[spec].replace('Maître ', '')}
+                      </span>
                       <span style={{ color: 'var(--gold-bright)' }}>{cost}</span>
                     </button>
                   );

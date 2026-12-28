@@ -13,6 +13,19 @@ export interface SaveSummary {
   savedAt: string;
 }
 
+function normalizeLoadedState(state: GameState): GameState {
+  if ((state.config.mapSize as string) === 'large') {
+    state.config.mapSize = 'epic';
+  }
+  if (!state.config.mapTheme) {
+    state.config.mapTheme = 'aethelgard';
+  }
+  if (typeof state.tutorialStep !== 'number') {
+    state.tutorialStep = 7;
+  }
+  return state;
+}
+
 export function autoSave(state: GameState): void {
   try {
     localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(state));
@@ -26,7 +39,7 @@ export function loadAutoSave(): GameState | null {
     const raw = localStorage.getItem(AUTOSAVE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GameState;
-    return parsed?.version ? parsed : null;
+    return parsed?.version ? normalizeLoadedState(parsed) : null;
   } catch {
     return null;
   }
@@ -45,7 +58,7 @@ export function loadFromSlot(slot: 1 | 2 | 3): GameState | null {
     const raw = localStorage.getItem(`${SLOT_PREFIX}${slot}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { state?: GameState };
-    return parsed?.state?.version ? parsed.state : null;
+    return parsed?.state?.version ? normalizeLoadedState(parsed.state) : null;
   } catch {
     return null;
   }
@@ -58,7 +71,7 @@ export function listSaveSlots(): Array<SaveSummary | null> {
       if (!raw) return null;
       const parsed = JSON.parse(raw) as { savedAt: string; state: GameState };
       if (!parsed?.state?.version) return null;
-      const s = parsed.state;
+      const s = normalizeLoadedState(parsed.state);
       return {
         key: String(slot),
         label: `Parchemin ${slot}`,
@@ -90,7 +103,7 @@ export function parseImportedSave(raw: string): GameState | null {
     if (!parsed || typeof parsed !== 'object' || !parsed.tiles || !parsed.units || !parsed.bastions || !parsed.config) {
       return null;
     }
-    return parsed;
+    return normalizeLoadedState(parsed);
   } catch {
     return null;
   }
