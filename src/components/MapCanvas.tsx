@@ -399,14 +399,37 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
             }
           }
 
-          // Ultra-subtle tile grid hint only when zoomed in close (keeps painting look!)
-          if (cam.zoom >= 1.15) {
-            ctx.strokeStyle = isLandTerrain(tile.terrain) ? 'rgba(30, 20, 8, 0.07)' : 'rgba(218, 238, 248, 0.05)';
-            ctx.lineWidth = 0.7;
+          // Ultra-subtle tile grid hint only when zoomed in very close (keeps painting look!)
+          if (cam.zoom >= 1.5) {
+            ctx.strokeStyle = isLandTerrain(tile.terrain) ? 'rgba(30, 20, 8, 0.035)' : 'rgba(218, 238, 248, 0.035)';
+            ctx.lineWidth = 0.6;
             ctx.strokeRect(px, py, tileSize, tileSize);
           }
         }
       }
+
+      // Soft feathered drifting cloud shadows (placed beneath parchment fog!)
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const rx = 148 + i * 20;
+        const ry = 66 + (i % 3) * 18;
+        const cx = ((ts * 0.011 * (1 + i * 0.16) + i * 320) % (rect.width + 480)) - 240;
+        const cy = (i * 195 + 60) % Math.max(200, rect.height);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.18);
+        ctx.scale(1, ry / rx);
+        const cg = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+        cg.addColorStop(0, 'rgba(9, 17, 24, 0.11)');
+        cg.addColorStop(0.55, 'rgba(9, 17, 24, 0.05)');
+        cg.addColorStop(1, 'rgba(9, 17, 24, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
 
       // PASS 3: Y-Sorted 2.5D Props, Forests, Alpine Peaks, Dungeons, Native Strongholds & Evolutionary Stone Castles
       for (let y = startRow; y <= endRow; y++) {
@@ -627,19 +650,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
           }
         }
       }
-
-      // Soft drifting cloud shadows
-      ctx.save();
-      ctx.globalAlpha = 0.08;
-      ctx.fillStyle = '#091118';
-      for (let i = 0; i < 6; i++) {
-        const cx = ((ts * 0.011 * (1 + i * 0.16) + i * 320) % (rect.width + 440)) - 220;
-        const cy = (i * 195 + 60) % Math.max(200, rect.height);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 138 + i * 16, 54 + (i % 3) * 14, -0.18, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
 
       // PASS 5: 3D Tall Ships & Sculpted Burnished-Gold D&D Unit Tokens
       for (const u of s.units) {
