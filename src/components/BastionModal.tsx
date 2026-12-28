@@ -74,7 +74,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
       : bastion.buildings.includes('palisade') || bastion.colonists.length >= 3 || bastion.buildings.length >= 2
         ? 2
         : 1;
-  const castleUrl = getCastleSpriteUrl(tier, k.color, k.accent);
+  const castleUrl = getCastleSpriteUrl(tier);
 
   const carriersHere = state.units.filter(
     (u) =>
@@ -124,22 +124,22 @@ export const BastionModal: React.FC<BastionModalProps> = ({
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-shell parchment-panel" role="dialog" aria-label={`Bastion ${bastion.name}`}>
-        {/* Rich Illustrated Banner with evolutionary Castle crest */}
-        <div className="modal-banner" style={{ backgroundImage: "url('./art/bastion-interior.webp')" }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+        {/* Vaulted Gothic Hall Banner + 3D Stone Castle */}
+        <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/bastion-interior.jpg')" }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
             <img
               src={castleUrl}
               alt={bastion.name}
               style={{
-                width: 68,
-                height: 62,
+                width: 78,
+                height: 74,
                 objectFit: 'contain',
-                filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.65))',
+                filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.8))',
                 flexShrink: 0,
               }}
             />
             <div style={{ minWidth: 0 }}>
-              <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: 'clamp(1.15rem, 3vw, 1.65rem)' }}>
+              <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: 'clamp(1.15rem, 3vw, 1.65rem)', textShadow: '0 2px 6px rgba(0,0,0,0.7)' }}>
                 {bastion.name} {bastion.isCoastal ? '· Port' : ''}
               </h2>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4, fontSize: '0.78rem', color: '#f3e1b4' }}>
@@ -161,7 +161,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
         </div>
 
         <div className="modal-body">
-          {/* Illustrated 10-Resource Stock Strip */}
+          {/* Framed Painted 10-Resource Stock Strip */}
           <div className="stock-strip" style={{ marginBottom: 14 }}>
             {RESOURCE_LIST.map((g) => {
               const r = RESOURCES[g];
@@ -171,12 +171,12 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                   <img
                     src={getResourceIconUrl(g)}
                     alt={r.label}
-                    width={26}
-                    height={26}
-                    style={{ display: 'block', margin: '0 auto 2px' }}
+                    width={30}
+                    height={30}
+                    style={{ display: 'block', margin: '0 auto 3px', borderRadius: 5 }}
                   />
                   <div style={{ fontWeight: 700, fontSize: '0.78rem' }}>{bastion.stock[g]}</div>
-                  <div style={{ fontSize: '0.64rem', color: delta > 0 ? '#1f5c42' : delta < 0 ? '#8c2020' : '#6c5a45' }}>
+                  <div style={{ fontSize: '0.64rem', fontWeight: 600, color: delta > 0 ? '#1f5c42' : delta < 0 ? '#8c2020' : '#6c5a45' }}>
                     {delta > 0 ? `+${delta}` : delta}
                   </div>
                 </div>
@@ -186,7 +186,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
 
           <div className="tabs-row">
             <button className={`tab-btn ${tab === 'work' ? 'active' : ''}`} onClick={() => setTab('work')}>
-              Terres & Ateliers
+              Terres &amp; Ateliers
             </button>
             <button className={`tab-btn ${tab === 'build' ? 'active' : ''}`} onClick={() => setTab('build')}>
               <Hammer size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
@@ -194,13 +194,35 @@ export const BastionModal: React.FC<BastionModalProps> = ({
             </button>
             <button className={`tab-btn ${tab === 'cargo' ? 'active' : ''}`} onClick={() => setTab('cargo')}>
               <Anchor size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Quais & Troupes ({carriersHere.length})
+              Quais &amp; Troupes ({carriersHere.length})
             </button>
           </div>
 
           {tab === 'work' && (
             <>
-              {/* Illustrated Colonist Roster */}
+              {/* Visual Showcase Strip of Constructed Bastion Buildings */}
+              {bastion.buildings.length > 0 && (
+                <div className="card-soft" style={{ marginBottom: 12, padding: '8px 10px' }}>
+                  <div className="font-display" style={{ fontSize: '0.74rem', fontWeight: 700, marginBottom: 6, color: 'var(--ink)' }}>
+                    Édifices du Bastion ({bastion.buildings.length}/13)
+                  </div>
+                  <div className="built-strip">
+                    {bastion.buildings.map((bid) => (
+                      <button
+                        key={bid}
+                        onClick={() => setTab('build')}
+                        className="built-mini-card"
+                        title={BUILDINGS[bid].description}
+                      >
+                        <img src={getBuildingArtUrl(bid)} alt={BUILDINGS[bid].label} />
+                        <span>{BUILDINGS[bid].label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Oil-Painted Colonist Roster */}
               <div className="card-soft" style={{ marginBottom: 12 }}>
                 <div className="font-display" style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: 6 }}>
                   Colons du Bastion (touchez ou glissez un habitant vers une terre ou un atelier)
@@ -222,9 +244,9 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                         <img
                           src={getSpecialtyPortraitUrl(col.specialty)}
                           alt={SPECIALTY_LABELS[col.specialty]}
-                          width={28}
-                          height={28}
-                          style={{ borderRadius: '50%', flexShrink: 0 }}
+                          width={30}
+                          height={30}
+                          style={{ borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 20%', border: '1.5px solid #8c6220', flexShrink: 0 }}
                         />
                         <span>{SPECIALTY_LABELS[col.specialty]}</span>
                       </button>
@@ -234,7 +256,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
               </div>
 
               <div className="bastion-layout">
-                {/* Illustrated 3x3 Terrain Grid */}
+                {/* Oil-Painted 3x3 Terrain Grid */}
                 <div>
                   <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>
                     8 Terres Environnantes
@@ -243,9 +265,9 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                     {GRID_SLOTS.map((offsetIdx, idx) => {
                       if (offsetIdx === -1) {
                         return (
-                          <div key={idx} className="bastion-cell center" style={{ alignItems: 'center', textAlign: 'center', justifyContent: 'center', gap: 3 }}>
-                            <img src={castleUrl} alt={bastion.name} style={{ width: 54, height: 48, objectFit: 'contain' }} />
-                            <div className="font-display" style={{ fontWeight: 700, fontSize: '0.68rem' }}>
+                          <div key={idx} className="bastion-cell center citadel-plinth">
+                            <img src={castleUrl} alt={bastion.name} style={{ width: 64, height: 60, objectFit: 'contain', filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.65))' }} />
+                            <div className="font-display" style={{ fontWeight: 700, fontSize: '0.68rem', color: '#f8e6be' }}>
                               {bastion.name}
                             </div>
                           </div>
@@ -261,7 +283,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                       );
                       const bestGood = pickBestTileGood(offsetIdx);
                       const bestYield = getTileYield(tile, bestGood, worker?.specialty ?? selectedCol?.specialty ?? 'free', hasDocks);
-                      const biomeUrl = getBiomeArtUrl(tile.terrain, tile.bonus, tile.river, tile.farmed);
+                      const biomeUrl = getBiomeArtUrl(tile.terrain);
 
                       return (
                         <button
@@ -280,25 +302,32 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                             alt={TERRAIN_META[tile.terrain].label}
                             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
                           />
-                          <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%', padding: 6, background: 'linear-gradient(180deg, rgba(16,10,4,0.58) 0%, rgba(16,10,4,0.18) 50%, rgba(16,10,4,0.72) 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', color: '#fff8e6' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontWeight: 700, fontSize: '0.66rem', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}>
+                          <div className="biome-card-scrim">
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
+                              <span style={{ fontWeight: 700, fontSize: '0.65rem', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
                                 {TERRAIN_META[tile.terrain].label.split(' ')[0]}
                               </span>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, background: 'rgba(24,16,8,0.78)', borderRadius: 99, padding: '1px 5px', fontSize: '0.68rem', fontWeight: 700 }}>
-                                <img src={getResourceIconUrl(bestGood)} alt="" width={14} height={14} />+{bestYield}
+                              <span className="yield-pill">
+                                <img src={getResourceIconUrl(bestGood)} alt="" width={14} height={14} style={{ borderRadius: 3 }} />
+                                +{bestYield}
                               </span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                               {worker ? (
                                 <>
-                                  <img src={getSpecialtyPortraitUrl(worker.specialty)} alt="" width={22} height={22} style={{ borderRadius: '50%', border: '1.5px solid #f2cf78' }} />
-                                  <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#ffe58f' }}>
+                                  <img
+                                    src={getSpecialtyPortraitUrl(worker.specialty)}
+                                    alt=""
+                                    width={24}
+                                    height={24}
+                                    style={{ borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 20%', border: '1.5px solid #f2cf78' }}
+                                  />
+                                  <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#ffe58f', textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
                                     {SPECIALTY_LABELS[worker.specialty].split(' ')[0]}
                                   </span>
                                 </>
                               ) : (
-                                <span style={{ fontSize: '0.62rem', opacity: 0.85 }}>Libre</span>
+                                <span style={{ fontSize: '0.62rem', opacity: 0.85, textShadow: '0 1px 2px rgba(0,0,0,0.9)' }}>Libre</span>
                               )}
                             </div>
                           </div>
@@ -308,7 +337,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                   </div>
                 </div>
 
-                {/* Illustrated Workshops List */}
+                {/* Candlelit Oil-Painted Interior Workshops */}
                 <div>
                   <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>
                     Ateliers Intérieurs
@@ -324,12 +353,12 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                         <button
                           key={w.job}
                           disabled={locked}
-                          className={`bastion-cell workshop-card ${selectedColId && !locked ? 'targetable' : ''}`}
+                          className={`bastion-cell workshop-card ${upgraded ? 'upgraded' : ''} ${selectedColId && !locked ? 'targetable' : ''}`}
                           style={{
                             padding: 5,
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 9,
+                            gap: 10,
                             opacity: locked ? 0.52 : 1,
                           }}
                           onClick={() => handleAssignJob(w.job)}
@@ -342,41 +371,49 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                           <img
                             src={getWorkshopArtUrl(w.job, upgraded)}
                             alt={JOB_LABELS[w.job]}
-                            style={{ width: 68, height: 44, borderRadius: 6, objectFit: 'cover', border: '1px solid rgba(140,98,32,0.45)', flexShrink: 0 }}
+                            style={{
+                              width: 84,
+                              height: 54,
+                              borderRadius: 6,
+                              objectFit: 'cover',
+                              border: upgraded ? '1.5px solid #d4a64a' : '1px solid rgba(92,64,30,0.65)',
+                              flexShrink: 0,
+                              boxShadow: 'inset 0 0 8px rgba(0,0,0,0.5)',
+                            }}
                           />
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: '0.75rem', color: 'var(--ink)' }}>
+                            <div className="font-display" style={{ fontWeight: 700, fontSize: '0.75rem', color: 'var(--ink)' }}>
                               {JOB_LABELS[w.job].split(' (')[0]}
                               {upgraded ? ' ★' : ''}
                               {locked ? ' · requis' : ''}
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.68rem', color: 'var(--ink-soft)', marginTop: 2 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.68rem', color: 'var(--ink-soft)', marginTop: 3 }}>
                               {w.input && w.output ? (
                                 <>
-                                  <img src={getResourceIconUrl(w.input)} alt="" width={15} height={15} />
+                                  <img src={getResourceIconUrl(w.input)} alt="" width={17} height={17} style={{ borderRadius: 3 }} />
                                   <span>→</span>
-                                  <img src={getResourceIconUrl(w.output)} alt="" width={15} height={15} />
-                                  <span>{upgraded ? '×2' : '×1'}</span>
+                                  <img src={getResourceIconUrl(w.output)} alt="" width={17} height={17} style={{ borderRadius: 3 }} />
+                                  <span style={{ fontWeight: 700 }}>{upgraded ? '×2' : '×1'}</span>
                                 </>
                               ) : (
                                 <span>{w.job === 'bard' ? 'Flamme de Liberté' : w.job === 'cleric' ? 'Renommée des quais' : 'Formation maître (6 t)'}</span>
                               )}
                             </div>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: -6, flexShrink: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, paddingRight: 4 }}>
                             {workers.length > 0 ? (
                               workers.slice(0, 3).map((col) => (
                                 <img
                                   key={col.id}
                                   src={getSpecialtyPortraitUrl(col.specialty)}
                                   alt=""
-                                  width={26}
-                                  height={26}
-                                  style={{ borderRadius: '50%', border: '1.5px solid #2e8259', marginLeft: -4 }}
+                                  width={28}
+                                  height={28}
+                                  style={{ borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 20%', border: '1.5px solid #2e8259', marginLeft: -5 }}
                                 />
                               ))
                             ) : (
-                              <span style={{ fontSize: '0.72rem', opacity: 0.55, paddingRight: 4 }}>—</span>
+                              <span style={{ fontSize: '0.72rem', opacity: 0.55 }}>—</span>
                             )}
                           </div>
                         </button>
@@ -397,10 +434,10 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                       src={
                         bastion.construction.targetType === 'building'
                           ? getBuildingArtUrl(bastion.construction.targetId as BuildingId)
-                          : getUnitSpriteUrl(bastion.construction.targetId as UnitType, k.color, k.accent)
+                          : getUnitSpriteUrl(bastion.construction.targetId as UnitType)
                       }
                       alt=""
-                      style={{ width: 72, height: 48, borderRadius: 6, objectFit: 'cover', border: '1px solid var(--gold-dark)' }}
+                      style={{ width: 80, height: 52, borderRadius: 6, objectFit: 'cover', border: '1.5px solid var(--gold-dark)' }}
                     />
                     <div style={{ flex: 1, minWidth: 150 }}>
                       <div className="font-display" style={{ fontWeight: 700, fontSize: '0.88rem' }}>
@@ -409,7 +446,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                           ? BUILDINGS[bastion.construction.targetId as BuildingId].label
                           : UNIT_DEFS[bastion.construction.targetId as UnitType].label}
                       </div>
-                      <div style={{ height: 7, background: 'rgba(110,78,36,0.2)', borderRadius: 99, marginTop: 4, overflow: 'hidden' }}>
+                      <div style={{ height: 7, background: 'rgba(60,40,18,0.25)', borderRadius: 99, marginTop: 4, overflow: 'hidden' }}>
                         <div
                           style={{
                             height: '100%',
@@ -424,8 +461,8 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="font-serif" style={{ fontSize: '0.95rem' }}>
-                    Aucun chantier actif. Choisissez un édifice ou un navire illustré ci-dessous.
+                  <div className="font-serif" style={{ fontSize: '0.96rem' }}>
+                    Aucun chantier actif. Sélectionnez un édifice ou un navire ci-dessous.
                   </div>
                 )}
                 {bastion.construction && (
@@ -440,8 +477,8 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                 )}
               </div>
 
-              {/* Illustrated 13 Buildings Gallery */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(192px, 1fr))', gap: 10 }}>
+              {/* 13 Museum-Grade Oil-Painted Buildings Gallery */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(202px, 1fr))', gap: 11 }}>
                 {BUILDING_LIST.map((bid) => {
                   const def = BUILDINGS[bid];
                   const built = bastion.buildings.includes(bid);
@@ -452,41 +489,33 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                       key={bid}
                       disabled={built || Boolean(reqMissing) || active}
                       onClick={() => onSetConstruction('building', bid)}
-                      className="card-soft"
-                      style={{
-                        padding: 0,
-                        overflow: 'hidden',
-                        textAlign: 'left',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        opacity: built ? 0.85 : reqMissing ? 0.55 : 1,
-                        borderColor: active ? 'var(--crimson)' : built ? 'var(--emerald)' : undefined,
-                        borderWidth: active || built ? 2 : 1,
-                      }}
+                      className={`gallery-card ${built ? 'is-built' : ''} ${active ? 'is-active' : ''}`}
+                      style={{ opacity: reqMissing ? 0.56 : 1 }}
                     >
-                      <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 10', background: '#261c12' }}>
-                        <img src={getBuildingArtUrl(bid)} alt={def.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 10', background: '#1c120a' }}>
+                        <img src={getBuildingArtUrl(bid)} alt={def.label} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        <div className="gallery-scrim" />
                         {built && (
-                          <span style={{ position: 'absolute', top: 6, right: 6, background: '#1f5c42', color: '#fff', borderRadius: 99, padding: '2px 8px', fontSize: '0.66rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          <span style={{ position: 'absolute', top: 7, right: 7, background: '#1f5c42', color: '#fff', borderRadius: 99, padding: '2px 8px', fontSize: '0.66rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3, border: '1px solid #c9d999' }}>
                             <Check size={12} /> Construit
                           </span>
                         )}
                         {active && (
-                          <span style={{ position: 'absolute', top: 6, right: 6, background: '#7d1e24', color: '#fff3d1', borderRadius: 99, padding: '2px 8px', fontSize: '0.66rem', fontWeight: 700 }}>
+                          <span style={{ position: 'absolute', top: 7, right: 7, background: '#7d1e24', color: '#fff3d1', borderRadius: 99, padding: '2px 8px', fontSize: '0.66rem', fontWeight: 700, border: '1px solid #e8b86a' }}>
                             En cours
                           </span>
                         )}
                       </div>
                       <div style={{ padding: '8px 10px 10px', flex: 1 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                          <span className="font-display" style={{ fontWeight: 700, fontSize: '0.78rem' }}>{def.label}</span>
+                          <span className="font-display" style={{ fontWeight: 700, fontSize: '0.78rem', color: 'var(--ink)' }}>{def.label}</span>
                           {!built && !active && (
-                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--gold-dark)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                              {def.costPlanks} <img src={getResourceIconUrl('planks')} alt="" width={14} height={14} />
+                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--gold-dark)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                              {def.costPlanks} <img src={getResourceIconUrl('planks')} alt="" width={15} height={15} style={{ borderRadius: 3 }} />
                             </span>
                           )}
                         </div>
-                        <p style={{ margin: '3px 0 0', fontSize: '0.7rem', color: 'var(--ink-soft)', lineHeight: 1.28 }}>
+                        <p style={{ margin: '3px 0 0', fontSize: '0.7rem', color: 'var(--ink-soft)', lineHeight: 1.3 }}>
                           {def.description}
                           {reqMissing ? ` (Requiert ${BUILDINGS[def.requires!].label})` : ''}
                         </p>
@@ -503,17 +532,34 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                       key={ut}
                       disabled={locked}
                       onClick={() => onSetConstruction('unit', ut)}
-                      className="card-soft"
-                      style={{ padding: 0, overflow: 'hidden', textAlign: 'left', opacity: locked ? 0.52 : 1 }}
+                      className="gallery-card"
+                      style={{ opacity: locked ? 0.54 : 1 }}
                     >
-                      <div style={{ height: 96, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(180deg, #325973, #1b3648)' }}>
-                        <img src={getUnitSpriteUrl(ut, k.color, k.accent)} alt={def.label} style={{ width: 82, height: 82, objectFit: 'contain' }} />
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: '100%',
+                          aspectRatio: '16 / 10',
+                          backgroundImage: ut === 'wagon' ? "url('./art/biomes/plains.jpg')" : "url('./art/biomes/ocean.jpg')",
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <div style={{ position: 'absolute', inset: 0, background: 'rgba(14, 10, 6, 0.42)' }} />
+                        <img
+                          src={getUnitSpriteUrl(ut)}
+                          alt={def.label}
+                          style={{ position: 'relative', zIndex: 2, width: ut === 'wagon' ? 76 : 96, height: ut === 'wagon' ? 76 : 96, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.75))' }}
+                        />
                       </div>
                       <div style={{ padding: '8px 10px 10px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span className="font-display" style={{ fontWeight: 700, fontSize: '0.78rem' }}>{def.label}</span>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                            {def.costPlanks} <img src={getResourceIconUrl('planks')} alt="" width={14} height={14} />
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--gold-dark)' }}>
+                            {def.costPlanks} <img src={getResourceIconUrl('planks')} alt="" width={15} height={15} style={{ borderRadius: 3 }} />
                           </span>
                         </div>
                         <p style={{ margin: '3px 0 0', fontSize: '0.7rem', color: 'var(--ink-soft)' }}>
@@ -548,18 +594,18 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                         disabled={bastion.stock.weapons < opt.cost}
                         onClick={() => onMobilize(selectedCol.id, opt.type)}
                         className="card-soft"
-                        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 8, opacity: bastion.stock.weapons < opt.cost ? 0.45 : 1 }}
+                        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: 9, opacity: bastion.stock.weapons < opt.cost ? 0.45 : 1 }}
                       >
-                        <img src={getUnitSpriteUrl(opt.type, k.color, k.accent)} alt={opt.label} width={54} height={54} />
+                        <img src={getUnitSpriteUrl(opt.type)} alt={opt.label} width={60} height={60} style={{ filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.45))' }} />
                         <span className="font-display" style={{ fontSize: '0.76rem', fontWeight: 700 }}>{opt.label}</span>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--ink-soft)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                          {opt.cost > 0 ? <>{opt.cost} <img src={getResourceIconUrl('weapons')} alt="" width={13} height={13} /></> : 'Gratuit'}
+                        <span style={{ fontSize: '0.68rem', color: 'var(--ink-soft)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          {opt.cost > 0 ? <>{opt.cost} <img src={getResourceIconUrl('weapons')} alt="" width={14} height={14} style={{ borderRadius: 3 }} /></> : 'Gratuit'}
                         </span>
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: '0.8rem' }}>Sélectionnez un colon dans l'onglet Terres & Ateliers.</div>
+                  <div style={{ fontSize: '0.8rem' }}>Sélectionnez un colon dans l'onglet Terres &amp; Ateliers.</div>
                 )}
               </div>
 
@@ -572,7 +618,7 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                   <div key={u.id} className="card-soft">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <img src={getUnitSpriteUrl(u.type, k.color, k.accent)} alt="" width={40} height={40} />
+                        <img src={getUnitSpriteUrl(u.type, k.color, k.accent)} alt="" width={46} height={46} style={{ objectFit: 'contain' }} />
                         <span className="font-display" style={{ fontWeight: 700, fontSize: '0.86rem' }}>{u.name}</span>
                       </div>
                       <span style={{ fontSize: '0.76rem' }}>
@@ -586,8 +632,8 @@ export const BastionModal: React.FC<BastionModalProps> = ({
                         if (aboard === 0 && stock < 10) return null;
                         return (
                           <div key={g} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, padding: '4px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.6)', fontSize: '0.72rem' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <img src={getResourceIconUrl(g)} alt="" width={18} height={18} />
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                              <img src={getResourceIconUrl(g)} alt="" width={20} height={20} style={{ borderRadius: 4 }} />
                               {stock}/{aboard}
                             </span>
                             <div style={{ display: 'flex', gap: 3 }}>

@@ -94,7 +94,7 @@ export const KINGDOMS: Record<KingdomId, KingdomDef> = {
     name: "Couronne d'Aldor",
     leader: 'Vice-Roi Henri de Valdor',
     factionLabel: 'Royaume Humain',
-    portrait: './art/kingdom-aldor.webp',
+    portrait: './art/portraits/kingdom-aldor.jpg',
     color: '#254a8a',
     accent: '#d9b45a',
     summary: "Terre de bâtisseurs et de navigateurs ambitieux attirant sans cesse de nouveaux pionniers.",
@@ -115,7 +115,7 @@ export const KINGDOMS: Record<KingdomId, KingdomDef> = {
     name: 'Ligue des Forges',
     leader: 'Maître-Marchand Borin Barbe-d’Or',
     factionLabel: 'Guilde Naine',
-    portrait: './art/kingdom-forges.webp',
+    portrait: './art/portraits/kingdom-forges.jpg',
     color: '#8f4720',
     accent: '#e2a84b',
     summary: "Maîtres de la balance et du marteau, leurs marchands dominent les routes maritimes.",
@@ -136,7 +136,7 @@ export const KINGDOMS: Record<KingdomId, KingdomDef> = {
     name: "Ordre du Griffon d'Or",
     leader: 'Commandeur Aldric du Griffon',
     factionLabel: 'Paladins Croisés',
-    portrait: './art/kingdom-griffon.webp',
+    portrait: './art/portraits/kingdom-griffon.jpg',
     color: '#7d1e24',
     accent: '#e8c468',
     summary: "Chevaliers jurés au soleil d’or, redoutés dans les donjons et face aux armadas rivales.",
@@ -157,7 +157,7 @@ export const KINGDOMS: Record<KingdomId, KingdomDef> = {
     name: "Cercle d'Émeraude",
     leader: 'Dame Élyana Feuille-Claire',
     factionLabel: 'Elfes & Rôdeurs',
-    portrait: './art/kingdom-emerald.webp',
+    portrait: './art/portraits/kingdom-emerald.jpg',
     color: '#1e5c42',
     accent: '#cfe0a3',
     summary: "Gardiens des sous-bois sachant écouter les peuples anciens et former des maîtres.",
@@ -358,7 +358,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'exploration',
     quote: '« Les étoiles ne mentent jamais, même au cœur des brumes de l’ouest. »',
     effectText: '+1 point de mouvement pour tous vos navires.',
-    portrait: './art/hero-exploration.webp',
+    portrait: './art/portraits/hero-exploration.jpg',
     libertyCost: 25,
   },
   {
@@ -368,7 +368,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'exploration',
     quote: '« Une carte juste épargne plus de vies qu’un bouclier. »',
     effectText: 'Révèle les villages autochtones et donjons sur toute la carte.',
-    portrait: './art/hero-exploration.webp',
+    portrait: './art/portraits/hero-exploration.jpg',
     libertyCost: 45,
   },
   {
@@ -378,7 +378,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'exploration',
     quote: '« Aucun sentier ne se dérobe à qui sait écouter les arbres. »',
     effectText: '+1 mouvement aux Pionniers et Éclaireurs + trésors doublés en donjon.',
-    portrait: './art/hero-exploration.webp',
+    portrait: './art/portraits/hero-exploration.jpg',
     libertyCost: 65,
   },
   {
@@ -388,7 +388,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'commerce',
     quote: '« L’or forge autant d’armées que le fer des montagnes. »',
     effectText: 'Plafond d’impôt royal réduit de 5 % et +15 % de prix de vente.',
-    portrait: './art/hero-commerce.webp',
+    portrait: './art/portraits/hero-commerce.jpg',
     libertyCost: 30,
   },
   {
@@ -398,7 +398,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'commerce',
     quote: '« Un port prospère n’a jamais peur du courroux d’un roi lointain. »',
     effectText: 'Lève immédiatement tous les boycotts commerciaux en cours.',
-    portrait: './art/hero-commerce.webp',
+    portrait: './art/portraits/hero-commerce.jpg',
     libertyCost: 55,
   },
   {
@@ -408,7 +408,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'commerce',
     quote: '« Ce qui est bien rangé dans nos entrepôts nourrit l’avenir. »',
     effectText: '+20 % de production dans les ateliers transformant les ressources.',
-    portrait: './art/hero-commerce.webp',
+    portrait: './art/portraits/hero-commerce.jpg',
     libertyCost: 80,
   },
   {
@@ -418,7 +418,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'war',
     quote: '« Tenez la ligne jusqu’à l’aube, et le soleil nous rendra libres. »',
     effectText: '+20 % de défense pour vos bastions et unités fortifiées.',
-    portrait: './art/hero-war.webp',
+    portrait: './art/portraits/hero-war.jpg',
     libertyCost: 35,
   },
   {
@@ -428,7 +428,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'war',
     quote: '« Chaque peuple libre commence par un serment partagé. »',
     effectText: 'Rallie aussitôt un Paladin dans votre premier bastion.',
-    portrait: './art/hero-war.webp',
+    portrait: './art/portraits/hero-war.jpg',
     libertyCost: 60,
   },
   {
@@ -438,7 +438,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'war',
     quote: '« Leurs galions d’or brûleront comme du petit bois devant notre unité. »',
     effectText: '+25 % d’attaque pour toutes vos unités militaires.',
-    portrait: './art/hero-war.webp',
+    portrait: './art/portraits/hero-war.jpg',
     libertyCost: 90,
   },
   {
@@ -448,7 +448,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'arcane',
     quote: '« Quand les chants s’unissent autour du feu, les couronnes tremblent. »',
     effectText: '+30 % de Flamme de Liberté générée dans tous vos bastions.',
-    portrait: './art/hero-arcane.webp',
+    portrait: './art/portraits/hero-arcane.jpg',
     libertyCost: 40,
   },
   {
@@ -458,7 +458,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'arcane',
     quote: '« Une goutte d’émeraude rend la vigueur aux plus las des marins. »',
     effectText: 'Toutes vos unités récupèrent +5 PV par tour sur terre ou en mer.',
-    portrait: './art/hero-arcane.webp',
+    portrait: './art/portraits/hero-arcane.jpg',
     libertyCost: 70,
   },
   {
@@ -468,7 +468,7 @@ export const LEGENDARY_HEROES: LegendaryHeroDef[] = [
     order: 'arcane',
     quote: '« La vraie magie est la liberté conquise par un peuple déterminé. »',
     effectText: '+10 % instantané de sentiment d’indépendance dans tous vos bastions.',
-    portrait: './art/hero-arcane.webp',
+    portrait: './art/portraits/hero-arcane.jpg',
     libertyCost: 100,
   },
 ];

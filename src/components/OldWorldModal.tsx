@@ -40,7 +40,7 @@ export const OldWorldModal: React.FC<OldWorldModalProps> = ({
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-shell parchment-panel" role="dialog" aria-label="Grand Port de l'Ancien Continent">
-        <div className="modal-banner" style={{ backgroundImage: "url('./art/old-world-harbor.webp')" }}>
+        <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/old-world-harbor.jpg')" }}>
           <div>
             <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: 'clamp(1.15rem, 3vw, 1.6rem)' }}>
               Grand Port de l'Ancien Continent

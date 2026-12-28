@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Compass, Shield } from 'lucide-react';
 import { KINGDOMS, MAP_DIMENSIONS, MAP_THEME_LIST, MAP_THEMES } from '../game/constants';
 import { generateWorld } from '../game/mapGen';
-import type { KingdomId, MapSizeId, MapThemeId, TerrainType } from '../game/types';
+import { renderWorldMiniPreview } from '../game/mapRenderer';
+import type { KingdomId, MapSizeId, MapThemeId } from '../game/types';
 
 interface KingdomSelectProps {
   onBack: () => void;
@@ -12,54 +13,22 @@ interface KingdomSelectProps {
 const KINGDOM_ORDER: KingdomId[] = ['aldor', 'forges', 'griffon', 'emerald'];
 const SIZES: MapSizeId[] = ['skirmish', 'compact', 'standard', 'epic'];
 
-const PREVIEW_COLORS: Record<TerrainType, string> = {
-  high_seas: '#123146',
-  ocean: '#1f4f6d',
-  coast: '#34839c',
-  plains: '#96b05c',
-  meadow: '#75a85b',
-  forest: '#396b38',
-  hills: '#a68d5c',
-  mountains: '#c8c2b4',
-  marsh: '#4a6e59',
-};
-
 const MapThemePreview: React.FC<{ theme: MapThemeId }> = ({ theme }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
     const def = MAP_THEMES[theme];
     const world = generateWorld('compact', def.previewSeed, theme);
-    const w = c.width;
-    const h = c.height;
-    const tw = w / world.width;
-    const th = h / world.height;
-    for (let y = 0; y < world.height; y++) {
-      for (let x = 0; x < world.width; x++) {
-        const t = world.tiles[y][x];
-        ctx.fillStyle = t.river ? '#45a8cc' : PREVIEW_COLORS[t.terrain];
-        ctx.fillRect(x * tw, y * th, tw + 0.5, th + 0.5);
-      }
-    }
-    // Draw small golden ship anchor dot
-    ctx.fillStyle = '#ffe58f';
-    ctx.strokeStyle = '#24170c';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc((world.spawnShipPos.x + 0.5) * tw, (world.spawnShipPos.y + 0.5) * th, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    renderWorldMiniPreview(c, world);
   }, [theme]);
 
   return (
     <canvas
       ref={ref}
-      width={200}
-      height={120}
-      style={{ width: '100%', height: 'auto', display: 'block', borderBottom: '1px solid rgba(140,98,32,0.4)' }}
+      width={240}
+      height={150}
+      style={{ width: '100%', height: 'auto', display: 'block', borderBottom: '1px solid rgba(140,98,32,0.5)' }}
     />
   );
 };
@@ -74,7 +43,7 @@ export const KingdomSelect: React.FC<KingdomSelectProps> = ({ onBack, onStart })
     <div className="title-screen" style={{ alignItems: 'flex-start' }}>
       <div
         className="title-backdrop"
-        style={{ backgroundImage: "url('./art/old-world-harbor.webp')" }}
+        style={{ backgroundImage: "url('./art/scenes/old-world-harbor.jpg')" }}
         aria-hidden="true"
       />
       <div className="title-vignette" aria-hidden="true" />

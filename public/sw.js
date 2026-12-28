@@ -1,11 +1,11 @@
-const CACHE_NAME = 'aethelgard-v3';
+const CACHE_NAME = 'aethelgard-v4';
 const CORE_ASSETS = [
   './',
   './manifest.webmanifest',
   './art/icon-192.png',
   './art/icon-512.png',
   './art/apple-touch-icon.png',
-  './art/title-hero.webp',
+  './art/scenes/title-hero.jpg',
 ];
 
 self.addEventListener('install', (event) => {

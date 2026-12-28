@@ -60,7 +60,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
     return (
       <div className="modal-overlay" role="dialog" aria-label="Conseil du Premier Voyage">
         <div className="modal-shell narrow parchment-panel">
-          <div className="modal-banner" style={{ backgroundImage: "url('./art/title-hero.webp')" }}>
+          <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/title-hero.jpg')" }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <img
                 src={k.portrait}

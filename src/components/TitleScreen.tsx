@@ -30,7 +30,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     <div className="title-screen">
       <div
         className="title-backdrop"
-        style={{ backgroundImage: "url('./art/title-hero.webp')" }}
+        style={{ backgroundImage: "url('./art/scenes/title-hero.jpg')" }}
         aria-hidden="true"
       />
       <div className="title-vignette" aria-hidden="true" />

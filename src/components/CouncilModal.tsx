@@ -21,7 +21,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({ state, onClose, onSe
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-shell parchment-panel" role="dialog" aria-label="Conseil des Héros Légendaires">
-        <div className="modal-banner" style={{ backgroundImage: "url('./art/victory-banner.webp')" }}>
+        <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/victory-banner.jpg')" }}>
           <div>
             <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: 'clamp(1.15rem, 3vw, 1.6rem)' }}>
               Conseil des Héros Légendaires
@@ -87,7 +87,7 @@ export const CouncilModal: React.FC<CouncilModalProps> = ({ state, onClose, onSe
                         style={{ width: '100%', minHeight: 36, fontSize: '0.74rem' }}
                         onClick={() => onSelectHero(hero.id)}
                       >
-                        Appeler ({hero.libertyCost} 🔥)
+                        <Flame size={13} /> Appeler ({hero.libertyCost})
                       </button>
                     )}
                   </div>

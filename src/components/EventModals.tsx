@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { BookOpen, Castle, Check, Copy, Download, Flame, Monitor, RotateCcw, Save, Share, Shield, Smartphone, Trophy, Upload, X } from 'lucide-react';
+import { BookOpen, Castle, Check, Copy, Download, Flame, Monitor, RotateCcw, Save, Share, Shield, Smartphone, Trophy, Upload, Users, X } from 'lucide-react';
 import { DUNGEON_EVENTS, KINGDOMS, SPECIALTY_LABELS, TRIBE_META } from '../game/constants';
+import { getResourceIconUrl } from '../game/sprites';
 import { listSaveSlots } from '../game/storage';
 import type { GameState } from '../game/types';
 
@@ -17,7 +18,7 @@ export const DungeonModal: React.FC<{
   return (
     <div className="modal-overlay">
       <div className="modal-shell narrow parchment-panel" role="dialog" aria-label={ev.title}>
-        <div className="modal-banner" style={{ backgroundImage: "url('./art/dungeon-ruins.webp')" }}>
+        <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/dungeon-ruins.jpg')" }}>
           <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: '1.3rem' }}>
             {ev.title}
           </h2>
@@ -68,7 +69,7 @@ export const RoyalDemandModal: React.FC<{
       <div className="modal-shell narrow parchment-panel" role="dialog" aria-label={demand.title}>
         <div style={{ display: 'flex', gap: 14, padding: 18, alignItems: 'center', flexWrap: 'wrap' }}>
           <img
-            src="./art/high-king.webp"
+            src="./art/portraits/high-king.jpg"
             alt="Le Haut-Roi"
             style={{ width: 112, height: 148, objectFit: 'cover', objectPosition: 'center 20%', borderRadius: 10, border: '2px solid var(--gold-dark)', flexShrink: 0 }}
           />
@@ -86,7 +87,7 @@ export const RoyalDemandModal: React.FC<{
             Accepter l'édit royal
           </button>
           <button className="btn-crimson" style={{ flex: 1 }} onClick={() => onDecide(false)}>
-            <Flame size={16} /> Révolte du Port ! (+40 🔥)
+            <Flame size={16} /> Révolte du Port ! (+40 Liberté)
           </button>
         </div>
       </div>
@@ -105,7 +106,7 @@ export const VillageModal: React.FC<{
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-shell narrow parchment-panel" role="dialog" aria-label={v.name}>
-        <div className="modal-banner" style={{ backgroundImage: "url('./art/native-diplomacy.webp')" }}>
+        <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/native-diplomacy.jpg')" }}>
           <div>
             <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: '1.3rem' }}>{v.name}</h2>
             <div style={{ fontSize: '0.8rem', color: '#f3e1b4' }}>
@@ -168,12 +169,23 @@ export const BastionListModal: React.FC<{
                   key={b.id}
                   onClick={() => onOpenBastion(b.id)}
                   className="card-soft"
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textAlign: 'left' }}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', gap: 10 }}
                 >
                   <div>
                     <div className="font-display" style={{ fontWeight: 700 }}>{b.name}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)' }}>
-                      👥 {b.colonists.length} · 🔥 Liberté {b.libertyPercent}% · 📐 {b.stock.planks} · ⚔ {b.stock.weapons}
+                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-soft)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 3 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Users size={13} /> {b.colonists.length}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Flame size={13} color="#a0601a" /> {b.libertyPercent}%
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <img src={getResourceIconUrl('planks')} alt="Planches" width={16} height={16} style={{ borderRadius: 3 }} /> {b.stock.planks}
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <img src={getResourceIconUrl('weapons')} alt="Armes" width={16} height={16} style={{ borderRadius: 3 }} /> {b.stock.weapons}
+                      </span>
                     </div>
                   </div>
                   <span className="btn-gold" style={{ minHeight: 34, padding: '4px 12px', fontSize: '0.76rem' }}>Ouvrir</span>
@@ -246,6 +258,10 @@ export const GrimoireModal: React.FC<{ onClose: () => void; onRestartTutorial?: 
               </button>
             </div>
           )}
+
+          <div style={{ marginTop: 16, paddingTop: 10, borderTop: '1px solid rgba(140,98,32,0.32)', fontSize: '0.72rem', color: 'var(--ink-soft)', lineHeight: 1.4 }}>
+            <strong>Crédits artistiques :</strong> Peintures de maîtres en libre accès (CC0 — Rijksmuseum Amsterdam, Cleveland Museum of Art, Victoria &amp; Albert Museum). Modèles et icônes médiévaux : FeudalWars (CC0), Bleed, Ravenmore &amp; J.W. Bjerk (CC-BY), Unknown Horizons (CC-BY-SA).
+          </div>
         </div>
       </div>
     </div>
@@ -348,7 +364,7 @@ export const EndGameModal: React.FC<{
           className="modal-banner"
           style={{
             height: 150,
-            backgroundImage: victory ? "url('./art/victory-banner.webp')" : "url('./art/dungeon-ruins.webp')",
+            backgroundImage: victory ? "url('./art/scenes/victory-banner.jpg')" : "url('./art/scenes/dungeon-ruins.jpg')",
           }}
         >
           <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: '1.6rem', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -403,7 +419,7 @@ export const InstallModal: React.FC<{
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal-shell narrow parchment-panel" role="dialog" aria-label="Installer le jeu">
-        <div className="modal-banner" style={{ backgroundImage: "url('./art/title-hero.webp')" }}>
+        <div className="modal-banner" style={{ backgroundImage: "url('./art/scenes/title-hero.jpg')" }}>
           <div>
             <h2 className="font-display" style={{ margin: 0, color: '#fff3d1', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Download size={20} color="#f2cf78" />

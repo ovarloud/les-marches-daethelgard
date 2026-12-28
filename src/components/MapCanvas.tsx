@@ -2,8 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import { BONUS_META, KINGDOMS, UNIT_DEFS } from '../game/constants';
 import { getPassengers, getReachableTiles, isLandTerrain } from '../game/engine';
-import { getCastleImage, getDungeonImage, getResourceImage, getUnitImage, getVillageImage } from '../game/sprites';
-import type { Bastion, GameState, TerrainType, Tile } from '../game/types';
+import { bakeFogLayer, bakeWorldAtlas } from '../game/mapRenderer';
+import {
+  getCastleImage,
+  getDungeonImage,
+  getMountainImage,
+  getResourceImage,
+  getTreeImage,
+  getUnitImage,
+  getVillageImage,
+  preloadCoreMapSprites,
+  subscribeSpriteLoads,
+} from '../game/sprites';
+import type { Bastion, GameState, Tile } from '../game/types';
 
 interface MapCanvasProps {
   state: GameState;
@@ -12,19 +23,7 @@ interface MapCanvasProps {
   focusRequest: { x: number; y: number; seq: number } | null;
 }
 
-const TILE_BASE = 68;
-
-const BIOME_COLORS: Record<TerrainType, [string, string, string]> = {
-  high_seas: ['#102b3d', '#143449', '#1b435c'],
-  ocean: ['#19445e', '#1f506e', '#265f80'],
-  coast: ['#2a7087', '#338199', '#419ab0'],
-  plains: ['#8fa856', '#9bb360', '#7e9649'],
-  meadow: ['#74a658', '#83b565', '#64914a'],
-  forest: ['#416b3b', '#365b31', '#4d7a45'],
-  hills: ['#9e8759', '#b09866', '#8a7449'],
-  mountains: ['#736c63', '#857d73', '#5c564e'],
-  marsh: ['#4b6b56', '#567862', '#3d5947'],
-};
+const TILE_BASE = 74;
 
 function seededRand(seed: number): () => number {
   let s = seed >>> 0;
@@ -34,116 +33,72 @@ function seededRand(seed: number): () => number {
   };
 }
 
-function buildTerrainTextures(): Map<string, HTMLCanvasElement> {
-  const map = new Map<string, HTMLCanvasElement>();
-  const terrains = Object.keys(BIOME_COLORS) as TerrainType[];
-  const S = 96;
-
-  for (const t of terrains) {
-    const [base, light, dark] = BIOME_COLORS[t];
-    for (let v = 0; v < 3; v++) {
-      const c = document.createElement('canvas');
-      c.width = S;
-      c.height = S;
-      const g = c.getContext('2d')!;
-      const rng = seededRand(t.charCodeAt(0) * 997 + t.charCodeAt(2) * 31 + v * 71);
-
-      g.fillStyle = base;
-      g.fillRect(0, 0, S, S);
-
-      // Soft painterly gouache dabs
-      for (let i = 0; i < 36; i++) {
-        const cx = rng() * S;
-        const cy = rng() * S;
-        const rx = 10 + rng() * 20;
-        const ry = 7 + rng() * 14;
-        g.fillStyle = i % 2 === 0 ? light : dark;
-        g.globalAlpha = 0.14 + rng() * 0.14;
-        g.beginPath();
-        g.ellipse(cx, cy, rx, ry, rng() * Math.PI, 0, Math.PI * 2);
-        g.fill();
-      }
-
-      // Fine surface texture details
-      g.globalAlpha = 0.3;
-      if (t === 'plains' || t === 'meadow') {
-        for (let i = 0; i < 24; i++) {
-          const x = rng() * S;
-          const y = rng() * S;
-          g.strokeStyle = i % 3 === 0 ? '#cad87c' : '#5e7a35';
-          g.lineWidth = 1.2;
-          g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x + (rng() - 0.5) * 4, y - 4 - rng() * 4);
-          g.stroke();
-          if (t === 'meadow' && i % 4 === 0) {
-            g.fillStyle = i % 8 === 0 ? '#fff2b0' : '#f7d1dc';
-            g.globalAlpha = 0.65;
-            g.beginPath();
-            g.arc(x, y - 3, 1.8, 0, Math.PI * 2);
-            g.fill();
-            g.globalAlpha = 0.3;
-          }
-        }
-      } else if (t === 'marsh') {
-        for (let i = 0; i < 10; i++) {
-          g.fillStyle = '#2c5c52';
-          g.globalAlpha = 0.35;
-          g.beginPath();
-          g.ellipse(rng() * S, rng() * S, 9 + rng() * 10, 4 + rng() * 4, 0, 0, Math.PI * 2);
-          g.fill();
-        }
-      } else if (t === 'hills' || t === 'mountains') {
-        for (let i = 0; i < 18; i++) {
-          g.fillStyle = i % 2 === 0 ? '#dfd2b5' : '#4a4137';
-          g.globalAlpha = 0.16;
-          g.fillRect(rng() * S, rng() * S, 3 + rng() * 5, 2 + rng() * 3);
-        }
-      }
-
-      // Subtle paper grain
-      g.globalAlpha = 0.06;
-      for (let i = 0; i < 45; i++) {
-        g.fillStyle = i % 2 === 0 ? '#fff5df' : '#1b1108';
-        g.fillRect(rng() * S, rng() * S, 2, 2);
-      }
-
-      map.set(`${t}_${v}`, c);
-    }
-  }
-
-  // Antique cartographer parchment fog tile
-  const fog = document.createElement('canvas');
-  fog.width = 128;
-  fog.height = 128;
-  const fg = fog.getContext('2d')!;
-  const fr = seededRand(8123);
-  fg.fillStyle = '#d9c396';
-  fg.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 45; i++) {
-    fg.fillStyle = i % 2 === 0 ? '#ead7b0' : '#bfa372';
-    fg.globalAlpha = 0.22;
-    fg.beginPath();
-    fg.ellipse(fr() * 128, fr() * 128, 14 + fr() * 24, 10 + fr() * 20, fr() * 3, 0, Math.PI * 2);
-    fg.fill();
-  }
-  fg.globalAlpha = 0.12;
-  fg.strokeStyle = '#6e4d28';
-  fg.lineWidth = 0.8;
-  fg.beginPath();
-  fg.moveTo(0, 64); fg.lineTo(128, 64);
-  fg.moveTo(64, 0); fg.lineTo(64, 128);
-  fg.moveTo(0, 0); fg.lineTo(128, 128);
-  fg.stroke();
-  map.set('parchment_fog', fog);
-
-  return map;
-}
-
 function getBastionTier(b: Bastion): 1 | 2 | 3 {
   if (b.buildings.includes('ramparts') || b.colonists.length >= 5 || b.buildings.length >= 4) return 3;
   if (b.buildings.includes('palisade') || b.colonists.length >= 3 || b.buildings.length >= 2) return 2;
   return 1;
+}
+
+function computeTerrainSig(state: GameState): string {
+  let h = state.seed ^ (state.width * 7919) ^ (state.height * 104729);
+  for (let y = 0; y < state.height; y++) {
+    const row = state.tiles[y];
+    for (let x = 0; x < state.width; x++) {
+      const t = row[x];
+      if (t.farmed) h = (h * 31 + x * 17 + y * 53 + 1) | 0;
+      if (t.road) h = (h * 31 + x * 23 + y * 41 + 2) | 0;
+      if (t.terrain === 'plains') h = (h + x * 3 + y) | 0;
+    }
+  }
+  return `${state.seed}_${h}`;
+}
+
+function computeExploredSig(state: GameState): string {
+  let count = 0;
+  let h = state.seed | 0;
+  for (let y = 0; y < state.height; y++) {
+    const row = state.tiles[y];
+    for (let x = 0; x < state.width; x++) {
+      if (row[x].explored) {
+        count++;
+        h = (Math.imul(h, 31) + x * 13 + y * 97) | 0;
+      }
+    }
+  }
+  return `${state.seed}_${count}_${h}`;
+}
+
+function drawPennant(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  len: number,
+  color: string,
+  accent: string,
+  phase: number
+): void {
+  const wave = Math.sin(phase) * (len * 0.14);
+  ctx.save();
+  ctx.strokeStyle = '#332415';
+  ctx.lineWidth = Math.max(1.2, len * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(x, y + len * 0.65);
+  ctx.lineTo(x, y - len * 0.15);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(x, y - len * 0.12);
+  ctx.quadraticCurveTo(x + len * 0.45, y - len * 0.25 + wave, x + len, y - len * 0.02 + wave * 1.2);
+  ctx.lineTo(x + len * 0.72, y + len * 0.12 + wave * 0.9);
+  ctx.lineTo(x + len * 0.96, y + len * 0.26 + wave * 1.1);
+  ctx.quadraticCurveTo(x + len * 0.45, y + len * 0.2 + wave * 0.5, x, y + len * 0.26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 export const MapCanvas: React.FC<MapCanvasProps> = ({
@@ -154,7 +109,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const miniRef = useRef<HTMLCanvasElement | null>(null);
-  const texturesRef = useRef<Map<string, HTMLCanvasElement> | null>(null);
+  const atlasRef = useRef<{ sig: string; canvas: HTMLCanvasElement } | null>(null);
+  const fogRef = useRef<{ sig: string; canvas: HTMLCanvasElement } | null>(null);
   const camRef = useRef({ x: 0, y: 0, zoom: 1.0, initialized: false });
   const dragRef = useRef({
     active: false,
@@ -168,6 +124,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   });
   const stateRef = useRef(state);
   const disembarkRef = useRef(disembarkMode);
+  const spriteTickRef = useRef(0);
   stateRef.current = state;
   disembarkRef.current = disembarkMode;
   const [miniOpen, setMiniOpen] = useState(typeof window !== 'undefined' ? window.innerWidth >= 640 : true);
@@ -182,9 +139,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   };
 
   useEffect(() => {
-    if (!texturesRef.current) {
-      texturesRef.current = buildTerrainTextures();
-    }
+    preloadCoreMapSprites();
+    return subscribeSpriteLoads(() => {
+      spriteTickRef.current += 1;
+    });
   }, []);
 
   useEffect(() => {
@@ -193,7 +151,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
         state.units.find((u) => u.id === state.selectedUnitId && u.location === 'map') ??
         state.bastions.find((b) => b.owner === state.config.kingdomId) ??
         { x: state.width - 5, y: Math.floor(state.height / 2) };
-      camRef.current.zoom = window.innerWidth < 640 ? 0.85 : 1.0;
+      camRef.current.zoom = window.innerWidth < 640 ? 0.86 : 1.02;
       centerOnTile(target.x, target.y);
       camRef.current.initialized = true;
     }
@@ -216,49 +174,45 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     if (focusRequest) centerOnTile(focusRequest.x, focusRequest.y);
   }, [focusRequest]);
 
-  // Main 60fps Canvas 2D painterly renderer
+  // Main 60fps Canvas 2D Painted World Renderer
   useEffect(() => {
     let raf = 0;
 
-    const renderMinimap = (s: GameState, rect: DOMRect) => {
+    const renderMinimap = (s: GameState, rect: DOMRect, atlas: HTMLCanvasElement, fog: HTMLCanvasElement) => {
       const mc = miniRef.current;
       if (!mc) return;
       const mctx = mc.getContext('2d');
       if (!mctx) return;
       const mw = mc.width;
       const mh = mc.height;
-      mctx.fillStyle = '#d4bd8f';
-      mctx.fillRect(0, 0, mw, mh);
+
+      mctx.clearRect(0, 0, mw, mh);
+      mctx.drawImage(atlas, 0, 0, mw, mh);
+      mctx.drawImage(fog, 0, 0, mw, mh);
 
       const tw = mw / s.width;
       const th = mh / s.height;
-      for (let y = 0; y < s.height; y++) {
-        for (let x = 0; x < s.width; x++) {
-          const t = s.tiles[y][x];
-          if (!t.explored) continue;
-          mctx.fillStyle = BIOME_COLORS[t.terrain][0];
-          mctx.fillRect(x * tw, y * th, tw + 0.6, th + 0.6);
-        }
-      }
       for (const b of s.bastions) {
         if (!s.tiles[b.y]?.[b.x]?.explored) continue;
         mctx.fillStyle = b.owner === s.config.kingdomId ? '#ffe280' : '#d44c4c';
+        mctx.strokeStyle = '#1b1108';
+        mctx.lineWidth = 1;
         mctx.fillRect(b.x * tw - 1.5, b.y * th - 1.5, tw + 3, th + 3);
+        mctx.strokeRect(b.x * tw - 1.5, b.y * th - 1.5, tw + 3, th + 3);
       }
       for (const u of s.units) {
         if (u.location !== 'map' || u.aboardShipId || u.owner !== s.config.kingdomId) continue;
         mctx.fillStyle = '#6fe388';
         mctx.beginPath();
-        mctx.arc((u.x + 0.5) * tw, (u.y + 0.5) * th, 2.2, 0, Math.PI * 2);
+        mctx.arc((u.x + 0.5) * tw, (u.y + 0.5) * th, 2.4, 0, Math.PI * 2);
         mctx.fill();
       }
-      // Viewport frame
       const tileSize = TILE_BASE * camRef.current.zoom;
       const vx = (-camRef.current.x / tileSize) * tw;
       const vy = (-camRef.current.y / tileSize) * th;
       const vw = (rect.width / tileSize) * tw;
       const vh = (rect.height / tileSize) * th;
-      mctx.strokeStyle = '#fff3c4';
+      mctx.strokeStyle = '#fff1be';
       mctx.lineWidth = 1.4;
       mctx.strokeRect(vx, vy, vw, vh);
     };
@@ -268,19 +222,42 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       if (!canvas) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
       const s = stateRef.current;
-      const textures = texturesRef.current;
       const cam = camRef.current;
       const tileSize = TILE_BASE * cam.zoom;
       const playerK = KINGDOMS[s.config.kingdomId];
       const wavePhase = ts * 0.0014;
+
+      // Lazy-bake cached continuous hillshaded atlas
+      const terrainSig = computeTerrainSig(s);
+      if (!atlasRef.current || atlasRef.current.sig !== terrainSig) {
+        // Use 36px/tile for Standard/smaller, 30px/tile for Epic so baking stays blazing fast
+        const ppt = s.width >= 44 ? 30 : 36;
+        atlasRef.current = {
+          sig: terrainSig,
+          canvas: bakeWorldAtlas(s.tiles, s.width, s.height, s.seed, ppt),
+        };
+      }
+      const atlas = atlasRef.current.canvas;
+
+      // Lazy-bake organic parchment fog layer
+      const exploredSig = computeExploredSig(s);
+      if (!fogRef.current || fogRef.current.sig !== exploredSig) {
+        fogRef.current = {
+          sig: exploredSig,
+          canvas: bakeFogLayer(s.tiles, s.width, s.height, s.seed, 16),
+        };
+      }
+      const fog = fogRef.current.canvas;
 
       const isTileLand = (x: number, y: number) => {
         const t = s.tiles[y]?.[x];
@@ -294,11 +271,21 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Aged deep sea border
-      ctx.fillStyle = '#0f2534';
+      // Aged deep sea border around the world sheet
+      ctx.fillStyle = '#0d1e2b';
       ctx.fillRect(0, 0, rect.width, rect.height);
 
-      // Reachable tile highlights
+      // PASS 1: Continuous Hillshaded Painted World Atlas
+      const worldW = s.width * tileSize;
+      const worldH = s.height * tileSize;
+      ctx.drawImage(atlas, cam.x, cam.y, worldW, worldH);
+
+      // Subtle parchment world border frame
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cam.x - 1, cam.y - 1, worldW + 2, worldH + 2);
+
+      // Reachable tiles calculation
       const selUnit = s.units.find((u) => u.id === s.selectedUnitId && u.location === 'map');
       const reachable = new Set<string>();
       if (selUnit && selUnit.owner === s.config.kingdomId) {
@@ -324,200 +311,104 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
       const startRow = Math.max(0, Math.floor(-cam.y / tileSize) - 1);
       const endRow = Math.min(s.height - 1, Math.ceil((rect.height - cam.y) / tileSize) + 1);
 
-      const fogTex = textures?.get('parchment_fog');
-
-      // PASS 1: Painted Terrain Bases + Coastlines & Sandy Beaches
+      // PASS 2: Animated sea shimmers, curved organic rivers, farmed fields, cobblestone roads & faint tactical hints
       for (let y = startRow; y <= endRow; y++) {
         for (let x = startCol; x <= endCol; x++) {
           const tile: Tile = s.tiles[y][x];
+          if (!tile.explored) continue;
           const px = cam.x + x * tileSize;
           const py = cam.y + y * tileSize;
 
-          if (!tile.explored) {
-            if (fogTex) {
-              ctx.drawImage(fogTex, px, py, tileSize + 0.8, tileSize + 0.8);
-            } else {
-              ctx.fillStyle = '#d4bd8f';
-              ctx.fillRect(px, py, tileSize + 0.8, tileSize + 0.8);
-            }
-            if ((x * 7 + y * 13) % 23 === 0 && cam.zoom >= 0.65) {
-              ctx.strokeStyle = 'rgba(110, 74, 34, 0.28)';
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.moveTo(px + tileSize * 0.5, py + tileSize * 0.16);
-              ctx.lineTo(px + tileSize * 0.5, py + tileSize * 0.84);
-              ctx.moveTo(px + tileSize * 0.16, py + tileSize * 0.5);
-              ctx.lineTo(px + tileSize * 0.84, py + tileSize * 0.5);
-              ctx.moveTo(px + tileSize * 0.3, py + tileSize * 0.3);
-              ctx.lineTo(px + tileSize * 0.7, py + tileSize * 0.7);
-              ctx.stroke();
-            }
-            continue;
-          }
-
-          const variant = (x * 13 + y * 7) % 3;
-          const tex = textures?.get(`${tile.terrain}_${variant}`);
-          if (tex) {
-            ctx.drawImage(tex, px, py, tileSize + 0.7, tileSize + 0.7);
-          } else {
-            ctx.fillStyle = BIOME_COLORS[tile.terrain][0];
-            ctx.fillRect(px, py, tileSize + 0.7, tileSize + 0.7);
-          }
-
-          // Sandy coastlines + animated lapping sea foam where land meets water
-          if (isLandTerrain(tile.terrain)) {
-            const coastN = y > 0 && !isTileLand(x, y - 1);
-            const coastS = y < s.height - 1 && !isTileLand(x, y + 1);
-            const coastW = x > 0 && !isTileLand(x - 1, y);
-            const coastE = x < s.width - 1 && !isTileLand(x + 1, y);
-            const sandW = Math.max(5, tileSize * 0.13);
-            const foam = Math.sin(wavePhase * 1.4 + x * 0.9 + y * 0.6) * 2.2;
-
-            // Soft shallow-water turquoise halo outside land edges
-            ctx.fillStyle = 'rgba(72, 180, 200, 0.28)';
-            if (coastN) ctx.fillRect(px - 2, py - sandW * 0.9, tileSize + 4, sandW);
-            if (coastS) ctx.fillRect(px - 2, py + tileSize - 1, tileSize + 4, sandW * 0.9);
-            if (coastW) ctx.fillRect(px - sandW * 0.9, py - 2, sandW, tileSize + 4);
-            if (coastE) ctx.fillRect(px + tileSize - 1, py - 2, sandW * 0.9, tileSize + 4);
-
-            // Warm sandy beach rounded corners
-            ctx.fillStyle = '#dec489';
-            if (coastN) {
-              ctx.beginPath();
-              ctx.roundRect(px - 1, py - 1, tileSize + 2, sandW, coastW || coastE ? 8 : 3);
-              ctx.fill();
-            }
-            if (coastS) {
-              ctx.beginPath();
-              ctx.roundRect(px - 1, py + tileSize - sandW + 1, tileSize + 2, sandW, coastW || coastE ? 8 : 3);
-              ctx.fill();
-            }
-            if (coastW) {
-              ctx.beginPath();
-              ctx.roundRect(px - 1, py - 1, sandW, tileSize + 2, coastN || coastS ? 8 : 3);
-              ctx.fill();
-            }
-            if (coastE) {
-              ctx.beginPath();
-              ctx.roundRect(px + tileSize - sandW + 1, py - 1, sandW, tileSize + 2, coastN || coastS ? 8 : 3);
-              ctx.fill();
-            }
-
-            // Animated sea foam crests
-            ctx.strokeStyle = 'rgba(238, 251, 255, 0.62)';
-            ctx.lineWidth = Math.max(1.5, tileSize * 0.032);
+          if (!isLandTerrain(tile.terrain)) {
+            // Subtle sunlit wave shimmer crests
+            ctx.strokeStyle = 'rgba(218, 240, 246, 0.14)';
+            ctx.lineWidth = Math.max(0.8, tileSize * 0.018);
             ctx.lineCap = 'round';
-            if (coastN) {
-              ctx.beginPath(); ctx.moveTo(px + 2, py - 3 + foam * 0.35); ctx.quadraticCurveTo(px + tileSize / 2, py - 6 + foam * 0.5, px + tileSize - 2, py - 3 + foam * 0.35); ctx.stroke();
-            }
-            if (coastS) {
-              ctx.beginPath(); ctx.moveTo(px + 2, py + tileSize + 3 - foam * 0.35); ctx.quadraticCurveTo(px + tileSize / 2, py + tileSize + 6 - foam * 0.5, px + tileSize - 2, py + tileSize + 3 - foam * 0.35); ctx.stroke();
-            }
-            if (coastW) {
-              ctx.beginPath(); ctx.moveTo(px - 3 + foam * 0.35, py + 2); ctx.quadraticCurveTo(px - 6 + foam * 0.5, py + tileSize / 2, px - 3 + foam * 0.35, py + tileSize - 2); ctx.stroke();
-            }
-            if (coastE) {
-              ctx.beginPath(); ctx.moveTo(px + tileSize + 3 - foam * 0.35, py + 2); ctx.quadraticCurveTo(px + tileSize + 6 - foam * 0.5, py + tileSize / 2, px + tileSize + 3 - foam * 0.35, py + tileSize - 2); ctx.stroke();
-            }
-          } else {
-            // Animated wave crests
-            ctx.strokeStyle = 'rgba(210, 238, 252, 0.2)';
-            ctx.lineWidth = Math.max(1, tileSize * 0.022);
-            const off = Math.sin(wavePhase + x * 0.8 + y * 0.6) * 4;
+            const off = Math.sin(wavePhase + x * 0.9 + y * 0.7) * 4.5;
             ctx.beginPath();
-            ctx.moveTo(px + tileSize * 0.16 + off, py + tileSize * 0.4);
-            ctx.quadraticCurveTo(px + tileSize * 0.34 + off, py + tileSize * 0.33, px + tileSize * 0.52 + off, py + tileSize * 0.4);
-            ctx.moveTo(px + tileSize * 0.44 - off * 0.8, py + tileSize * 0.72);
-            ctx.quadraticCurveTo(px + tileSize * 0.64 - off * 0.8, py + tileSize * 0.66, px + tileSize * 0.82 - off * 0.8, py + tileSize * 0.72);
+            ctx.moveTo(px + tileSize * 0.16 + off, py + tileSize * 0.36);
+            ctx.quadraticCurveTo(px + tileSize * 0.34 + off, py + tileSize * 0.31, px + tileSize * 0.52 + off, py + tileSize * 0.36);
+            ctx.moveTo(px + tileSize * 0.44 - off * 0.7, py + tileSize * 0.72);
+            ctx.quadraticCurveTo(px + tileSize * 0.62 - off * 0.7, py + tileSize * 0.67, px + tileSize * 0.8 - off * 0.7, py + tileSize * 0.72);
             ctx.stroke();
-
-            if (tile.terrain === 'high_seas' && x === s.width - 2) {
-              ctx.strokeStyle = 'rgba(242, 207, 120, 0.5)';
-              ctx.lineWidth = 2;
-              ctx.setLineDash([6, 6]);
-              ctx.beginPath();
-              ctx.moveTo(px + 2, py);
-              ctx.lineTo(px + 2, py + tileSize);
-              ctx.stroke();
-              ctx.setLineDash([]);
-            }
           }
 
-          // Subtle hex-like carved grid line
-          ctx.strokeStyle = isLandTerrain(tile.terrain) ? 'rgba(28, 20, 8, 0.1)' : 'rgba(220, 240, 255, 0.06)';
-          ctx.lineWidth = 0.9;
-          ctx.strokeRect(px, py, tileSize, tileSize);
-
-          // Continuous curved rivers
+          // Smooth curved rivers with shadowed banks
           if (tile.river) {
             const cx = px + tileSize / 2;
             const cy = py + tileSize / 2;
-            const w = Math.max(4, tileSize * 0.13);
+            const rw = Math.max(3.5, tileSize * 0.125);
             ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            const drawLink = (nx: number, ny: number) => {
+            const link = (nx: number, ny: number) => {
               if (!isTileRiverOrWater(nx, ny)) return;
               const mx = (cx + (cam.x + (nx + 0.5) * tileSize)) / 2;
               const my = (cy + (cam.y + (ny + 0.5) * tileSize)) / 2;
-              ctx.strokeStyle = '#246c8a';
-              ctx.lineWidth = w + 3;
-              ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
-              ctx.strokeStyle = '#49a8cc';
-              ctx.lineWidth = w;
-              ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
-              ctx.strokeStyle = 'rgba(218, 245, 255, 0.5)';
-              ctx.lineWidth = Math.max(1.2, w * 0.25);
-              ctx.beginPath(); ctx.moveTo(cx - 1, cy - 1); ctx.lineTo(mx - 1, my - 1); ctx.stroke();
+              const bendX = (cx + mx) / 2 + Math.sin((x + y) * 1.9) * rw * 0.55;
+              const bendY = (cy + my) / 2 + Math.cos((x - y) * 1.7) * rw * 0.55;
+              ctx.strokeStyle = 'rgba(28, 36, 26, 0.48)';
+              ctx.lineWidth = rw + 3.5;
+              ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(bendX, bendY, mx, my); ctx.stroke();
+              ctx.strokeStyle = '#337d92';
+              ctx.lineWidth = rw;
+              ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(bendX, bendY, mx, my); ctx.stroke();
+              ctx.strokeStyle = 'rgba(186, 228, 240, 0.42)';
+              ctx.lineWidth = Math.max(1, rw * 0.25);
+              ctx.beginPath(); ctx.moveTo(cx - 1, cy - 1); ctx.quadraticCurveTo(bendX - 1, bendY - 1, mx - 1, my - 1); ctx.stroke();
             };
-            drawLink(x - 1, y); drawLink(x + 1, y); drawLink(x, y - 1); drawLink(x, y + 1);
-            ctx.fillStyle = '#49a8cc';
-            ctx.beginPath(); ctx.arc(cx, cy, w * 0.55, 0, Math.PI * 2); ctx.fill();
+            link(x - 1, y); link(x + 1, y); link(x, y - 1); link(x, y + 1);
           }
 
-          // Farmed golden fields
+          // Golden farmed wheat rows
           if (tile.farmed) {
-            ctx.strokeStyle = 'rgba(237, 206, 104, 0.85)';
-            ctx.lineWidth = Math.max(1.5, tileSize * 0.032);
-            for (let f = 0.22; f <= 0.78; f += 0.18) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(222, 184, 88, 0.65)';
+            ctx.lineWidth = Math.max(1.5, tileSize * 0.03);
+            for (let f = 0.24; f <= 0.78; f += 0.16) {
               ctx.beginPath();
-              ctx.moveTo(px + tileSize * 0.14, py + tileSize * f);
-              ctx.lineTo(px + tileSize * 0.86, py + tileSize * f);
+              ctx.moveTo(px + tileSize * 0.16, py + tileSize * f);
+              ctx.lineTo(px + tileSize * 0.84, py + tileSize * f);
               ctx.stroke();
             }
+            ctx.restore();
           }
 
-          // Continuous paved roads + stone bridges over rivers
+          // Cobblestone medieval roads + stone arch bridge over rivers
           if (tile.road) {
             const cx = px + tileSize / 2;
             const cy = py + tileSize / 2;
-            ctx.strokeStyle = '#6b5335';
-            ctx.lineWidth = Math.max(4, tileSize * 0.11);
             ctx.lineCap = 'round';
             const linkRoad = (nx: number, ny: number) => {
               const nt = s.tiles[ny]?.[nx];
               if (!nt || (!nt.road && !nt.bastionId)) return;
               const mx = (cx + (cam.x + (nx + 0.5) * tileSize)) / 2;
               const my = (cy + (cam.y + (ny + 0.5) * tileSize)) / 2;
+              ctx.strokeStyle = '#4a3824';
+              ctx.lineWidth = Math.max(4, tileSize * 0.105);
               ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
-              ctx.strokeStyle = '#d9be8b';
-              ctx.lineWidth = Math.max(2.5, tileSize * 0.075);
+              ctx.strokeStyle = '#b99d70';
+              ctx.lineWidth = Math.max(2.4, tileSize * 0.068);
               ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
-              ctx.strokeStyle = '#6b5335';
-              ctx.lineWidth = Math.max(4, tileSize * 0.11);
             };
             linkRoad(x - 1, y); linkRoad(x + 1, y); linkRoad(x, y - 1); linkRoad(x, y + 1);
             if (tile.river) {
-              ctx.fillStyle = '#c4b698';
-              ctx.strokeStyle = '#5c4b37';
+              ctx.fillStyle = '#9e927c';
+              ctx.strokeStyle = '#3b2e20';
               ctx.lineWidth = 1.4;
-              ctx.fillRect(cx - tileSize * 0.14, cy - tileSize * 0.1, tileSize * 0.28, tileSize * 0.2);
-              ctx.strokeRect(cx - tileSize * 0.14, cy - tileSize * 0.1, tileSize * 0.28, tileSize * 0.2);
+              ctx.fillRect(cx - tileSize * 0.14, cy - tileSize * 0.09, tileSize * 0.28, tileSize * 0.18);
+              ctx.strokeRect(cx - tileSize * 0.14, cy - tileSize * 0.09, tileSize * 0.28, tileSize * 0.18);
             }
+          }
+
+          // Ultra-subtle tile grid hint only when zoomed in close (keeps painting look!)
+          if (cam.zoom >= 1.15) {
+            ctx.strokeStyle = isLandTerrain(tile.terrain) ? 'rgba(30, 20, 8, 0.07)' : 'rgba(218, 238, 248, 0.05)';
+            ctx.lineWidth = 0.7;
+            ctx.strokeRect(px, py, tileSize, tileSize);
           }
         }
       }
 
-      // PASS 2: Fine 2.5D Reliefs (Forest canopies, Alpine Peaks, Hills) + Resource Medallions
+      // PASS 3: Y-Sorted 2.5D Props, Forests, Alpine Peaks, Dungeons, Native Strongholds & Evolutionary Stone Castles
       for (let y = startRow; y <= endRow; y++) {
         for (let x = startCol; x <= endCol; x++) {
           const tile: Tile = s.tiles[y][x];
@@ -525,192 +416,119 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
           const px = cam.x + x * tileSize;
           const py = cam.y + y * tileSize;
           const rng = seededRand(x * 733 + y * 197 + s.seed);
-
-          // Skip dense props right under castles/villages
           const clearCenter = Boolean(tile.bastionId || tile.nativeVillageId || tile.dungeonId);
 
+          // 3D Temperate Forests (Bleed's realistic oaks & pines, zero circles!)
           if (tile.terrain === 'forest' && !clearCenter) {
-            const count = 7;
+            const count = cam.zoom >= 0.6 ? 4 : 2;
+            const trees: Array<{ tx: number; ty: number; sz: number; varIdx: number; flip: boolean }> = [];
             for (let i = 0; i < count; i++) {
-              const tx = px + tileSize * (0.14 + rng() * 0.72);
-              const ty = py + tileSize * (0.18 + rng() * 0.66);
-              const rad = tileSize * (0.11 + rng() * 0.055);
-              // Drop shadow
-              ctx.fillStyle = 'rgba(14, 28, 12, 0.34)';
-              ctx.beginPath();
-              ctx.ellipse(tx + rad * 0.38, ty + rad * 0.6, rad * 0.9, rad * 0.45, 0, 0, Math.PI * 2);
-              ctx.fill();
-              // Trunk
-              ctx.fillStyle = '#472c15';
-              ctx.fillRect(tx - rad * 0.14, ty + rad * 0.15, rad * 0.28, rad * 0.5);
-              // Layered foliage crown
-              ctx.fillStyle = '#1f4222';
-              ctx.beginPath(); ctx.arc(tx, ty, rad, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = i % 2 === 0 ? '#3a7538' : '#4a8540';
-              ctx.beginPath(); ctx.arc(tx - rad * 0.16, ty - rad * 0.18, rad * 0.74, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#7bb054';
-              ctx.globalAlpha = 0.55;
-              ctx.beginPath(); ctx.arc(tx - rad * 0.28, ty - rad * 0.3, rad * 0.36, 0, Math.PI * 2); ctx.fill();
-              ctx.globalAlpha = 1;
+              trees.push({
+                tx: px + tileSize * (0.14 + rng() * 0.72),
+                ty: py + tileSize * (0.28 + rng() * 0.66),
+                sz: tileSize * (0.64 + rng() * 0.26),
+                varIdx: Math.floor(rng() * 4),
+                flip: rng() < 0.5,
+              });
             }
-          } else if (tile.terrain === 'hills' && !clearCenter) {
-            const drawHill = (hx: number, hy: number, r: number) => {
-              ctx.fillStyle = '#7a663e';
-              ctx.beginPath();
-              ctx.ellipse(hx, hy, r, r * 0.56, 0, Math.PI, 0);
-              ctx.fill();
-              ctx.fillStyle = '#b59d69';
-              ctx.beginPath();
-              ctx.ellipse(hx - r * 0.15, hy - 1, r * 0.7, r * 0.44, 0, Math.PI, Math.PI * 1.82);
-              ctx.fill();
-            };
-            drawHill(px + tileSize * 0.38, py + tileSize * 0.62, tileSize * 0.28);
-            drawHill(px + tileSize * 0.66, py + tileSize * 0.72, tileSize * 0.24);
+            trees.sort((a, b) => a.ty - b.ty);
+            for (const tr of trees) {
+              const tImg = getTreeImage(tr.varIdx);
+              if (!tImg) continue;
+              ctx.save();
+              ctx.translate(tr.tx, tr.ty);
+              if (tr.flip) ctx.scale(-1, 1);
+              ctx.drawImage(tImg, -tr.sz * 0.5, -tr.sz * 0.9, tr.sz, tr.sz);
+              ctx.restore();
+            }
+          } else if (tile.terrain === 'meadow' && !clearCenter && rng() < 0.35) {
+            const tImg = getTreeImage(Math.floor(rng() * 2));
+            if (tImg) {
+              const sz = tileSize * 0.52;
+              ctx.drawImage(tImg, px + tileSize * 0.14, py + tileSize * 0.12, sz, sz);
+            }
           } else if (tile.terrain === 'mountains' && !clearCenter) {
-            const drawPeak = (mx: number, baseY: number, w: number, h: number) => {
-              // Shadow face
-              ctx.fillStyle = '#4f4a45';
-              ctx.beginPath();
-              ctx.moveTo(mx, baseY - h);
-              ctx.lineTo(mx + w * 0.52, baseY);
-              ctx.lineTo(mx, baseY);
-              ctx.closePath();
-              ctx.fill();
-              // Sunlit face
-              ctx.fillStyle = '#8f877d';
-              ctx.beginPath();
-              ctx.moveTo(mx, baseY - h);
-              ctx.lineTo(mx - w * 0.52, baseY);
-              ctx.lineTo(mx, baseY);
-              ctx.closePath();
-              ctx.fill();
-              // Snow cap
-              ctx.fillStyle = '#f5f1e6';
-              ctx.beginPath();
-              ctx.moveTo(mx, baseY - h);
-              ctx.lineTo(mx - w * 0.2, baseY - h * 0.56);
-              ctx.lineTo(mx - w * 0.05, baseY - h * 0.64);
-              ctx.lineTo(mx + w * 0.08, baseY - h * 0.52);
-              ctx.lineTo(mx + w * 0.22, baseY - h * 0.6);
-              ctx.closePath();
-              ctx.fill();
-            };
-            drawPeak(px + tileSize * 0.34, py + tileSize * 0.76, tileSize * 0.56, tileSize * 0.56);
-            drawPeak(px + tileSize * 0.64, py + tileSize * 0.84, tileSize * 0.62, tileSize * 0.66);
+            const hasMine = tile.bonus === 'iron_vein' || tile.bonus === 'mithril';
+            const backPeak = getMountainImage(rng() < 0.5 ? 'peak2' : 'peak1');
+            const mainPeak = getMountainImage(hasMine ? 'mine' : rng() < 0.55 ? 'peak1' : 'peak2');
+            if (backPeak) {
+              const bs = tileSize * 1.12;
+              ctx.drawImage(backPeak, px + tileSize * 0.08 - bs * 0.15, py + tileSize * 0.84 - bs * 0.86, bs, bs * 0.88);
+            }
+            if (mainPeak) {
+              const ms = tileSize * 1.24;
+              ctx.drawImage(mainPeak, px + tileSize * 0.5 - ms * 0.5, py + tileSize * 0.98 - ms * 0.86, ms, ms * 0.88);
+            }
           }
 
-          // Bonus Resource Seal Medallion (illustrated SVG, zero emojis)
-          if (tile.bonus && !clearCenter && cam.zoom >= 0.6) {
+          // Bonus resource seal medallion (our framed painted RPG icon!)
+          if (tile.bonus && !clearCenter && cam.zoom >= 0.62) {
             const bm = BONUS_META[tile.bonus];
             const img = getResourceImage(bm.good);
-            const r = tileSize * 0.135;
+            const r = Math.max(9, tileSize * 0.16);
             const bx = px + tileSize - r - 3;
             const by = py + tileSize - r - 3;
-            ctx.fillStyle = 'rgba(246, 232, 198, 0.92)';
-            ctx.strokeStyle = '#8c6220';
-            ctx.lineWidth = 1.3;
-            ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            if (img) ctx.drawImage(img, bx - r * 0.72, by - r * 0.72, r * 1.44, r * 1.44);
-          }
-
-          // Feathered parchment fog edge where explored meets unexplored
-          const fW = tileSize * 0.24;
-          if (y > 0 && !s.tiles[y - 1][x].explored) {
-            const fg = ctx.createLinearGradient(px, py, px, py + fW);
-            fg.addColorStop(0, 'rgba(217, 195, 150, 0.88)');
-            fg.addColorStop(1, 'rgba(217, 195, 150, 0)');
-            ctx.fillStyle = fg;
-            ctx.fillRect(px, py, tileSize + 0.5, fW);
-          }
-          if (y < s.height - 1 && !s.tiles[y + 1][x].explored) {
-            const fg = ctx.createLinearGradient(px, py + tileSize, px, py + tileSize - fW);
-            fg.addColorStop(0, 'rgba(217, 195, 150, 0.88)');
-            fg.addColorStop(1, 'rgba(217, 195, 150, 0)');
-            ctx.fillStyle = fg;
-            ctx.fillRect(px, py + tileSize - fW, tileSize + 0.5, fW);
-          }
-          if (x > 0 && !s.tiles[y][x - 1].explored) {
-            const fg = ctx.createLinearGradient(px, py, px + fW, py);
-            fg.addColorStop(0, 'rgba(217, 195, 150, 0.88)');
-            fg.addColorStop(1, 'rgba(217, 195, 150, 0)');
-            ctx.fillStyle = fg;
-            ctx.fillRect(px, py, fW, tileSize + 0.5);
-          }
-          if (x < s.width - 1 && !s.tiles[y][x + 1].explored) {
-            const fg = ctx.createLinearGradient(px + tileSize, py, px + tileSize - fW, py);
-            fg.addColorStop(0, 'rgba(217, 195, 150, 0.88)');
-            fg.addColorStop(1, 'rgba(217, 195, 150, 0)');
-            ctx.fillStyle = fg;
-            ctx.fillRect(px + tileSize - fW, py, fW, tileSize + 0.5);
-          }
-
-          // Warm parchment dim on explored-but-not-visible tiles
-          if (!tile.visible) {
-            ctx.fillStyle = 'rgba(46, 32, 16, 0.28)';
-            ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
-          }
-
-          // Reachable movement highlight
-          if (reachable.has(`${x},${y}`)) {
-            ctx.strokeStyle = disembarkRef.current ? '#6fe388' : '#ffe27a';
-            ctx.fillStyle = disembarkRef.current
-              ? 'rgba(111, 227, 136, 0.26)'
-              : 'rgba(255, 226, 122, 0.24)';
-            ctx.lineWidth = 2.4;
-            ctx.fillRect(px + 2, py + 2, tileSize - 4, tileSize - 4);
-            ctx.strokeRect(px + 2, py + 2, tileSize - 4, tileSize - 4);
-          }
-        }
-      }
-
-      // PASS 3: Soft Drifting Cloud Shadows over the world
-      ctx.save();
-      ctx.globalAlpha = 0.09;
-      ctx.fillStyle = '#0e1720';
-      for (let i = 0; i < 6; i++) {
-        const cx = ((ts * 0.012 * (1 + i * 0.15) + i * 310) % (rect.width + 420)) - 210;
-        const cy = (i * 190 + 60) % Math.max(200, rect.height);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 130 + i * 16, 52 + (i % 3) * 14, -0.18, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // PASS 4: Ancient Dungeons, Native Villages & Evolutionary Castles
-      for (let y = startRow; y <= endRow; y++) {
-        for (let x = startCol; x <= endCol; x++) {
-          const tile: Tile = s.tiles[y][x];
-          if (!tile.explored) continue;
-          const px = cam.x + x * tileSize;
-          const py = cam.y + y * tileSize;
-
-          if (tile.dungeonId) {
-            const img = getDungeonImage(Boolean(tile.dungeonExplored));
             if (img) {
-              ctx.drawImage(img, px - tileSize * 0.05, py - tileSize * 0.12, tileSize * 1.1, tileSize * 1.1);
+              ctx.save();
+              ctx.shadowColor = 'rgba(0,0,0,0.6)';
+              ctx.shadowBlur = 4;
+              ctx.drawImage(img, bx - r, by - r, r * 2, r * 2);
+              ctx.restore();
             }
           }
 
+          // Ancient Dungeon Ruins
+          if (tile.dungeonId) {
+            const dImg = getDungeonImage(Boolean(tile.dungeonExplored));
+            if (dImg) {
+              const ds = tileSize * 1.28;
+              ctx.drawImage(dImg, px + tileSize / 2 - ds / 2, py + tileSize * 0.96 - ds * 0.9, ds, ds);
+            }
+            if (!tile.dungeonExplored) {
+              // Animated floating golden arcane embers over active ruins
+              for (let m = 0; m < 3; m++) {
+                const ph = wavePhase * 2.1 + m * 2.09 + x;
+                const mx = px + tileSize * (0.42 + m * 0.1) + Math.sin(ph) * 4;
+                const my = py + tileSize * 0.34 - ((ph * 9) % 18);
+                ctx.fillStyle = `rgba(255, 224, 128, ${0.4 + 0.45 * Math.sin(ph)})`;
+                ctx.beginPath();
+                ctx.arc(mx, my, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
+          // Native Strongholds
           if (tile.nativeVillageId) {
             const v = s.villages.find((vl) => vl.id === tile.nativeVillageId);
             if (v) {
-              const img = getVillageImage(v.tribe);
-              if (img) {
-                ctx.drawImage(img, px - tileSize * 0.06, py - tileSize * 0.14, tileSize * 1.12, tileSize * 1.12);
+              const vImg = getVillageImage(v.tribe);
+              if (vImg) {
+                const vs = tileSize * 1.32;
+                ctx.drawImage(vImg, px + tileSize / 2 - vs / 2, py + tileSize * 0.96 - vs * 0.88, vs, vs);
               }
-              if (cam.zoom >= 0.7) {
-                ctx.font = `600 ${Math.max(9, Math.round(tileSize * 0.15))}px Cinzel, serif`;
-                const tw = ctx.measureText(v.name).width + 10;
-                ctx.fillStyle = 'rgba(30, 20, 11, 0.78)';
-                ctx.fillRect(px + tileSize / 2 - tw / 2, py + tileSize - 2, tw, Math.max(12, tileSize * 0.2));
-                ctx.fillStyle = '#f2dec0';
+              if (cam.zoom >= 0.72) {
+                ctx.font = `600 ${Math.max(9, Math.round(tileSize * 0.145))}px Cinzel, Georgia, serif`;
+                const tw = ctx.measureText(v.name).width + 12;
+                const vx = px + tileSize / 2 - tw / 2;
+                const vy = py + tileSize - 2;
+                const vh = Math.max(13, tileSize * 0.19);
+                ctx.fillStyle = 'rgba(22, 15, 9, 0.84)';
+                ctx.strokeStyle = 'rgba(196, 158, 88, 0.6)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.roundRect(vx, vy, tw, vh, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#efe0c0';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(v.name, px + tileSize / 2, py + tileSize + Math.max(4, tileSize * 0.08));
+                ctx.fillText(v.name, px + tileSize / 2, vy + vh * 0.54);
               }
             }
           }
 
+          // Evolutionary 3D Stone Castles
           if (tile.bastionId) {
             const b = s.bastions.find((bs) => bs.id === tile.bastionId);
             if (b) {
@@ -720,29 +538,41 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 s.rivals.find((r) => r.id === b.owner)?.color ?? '#555';
               const accent = b.owner === s.config.kingdomId ? playerK.accent : '#f2cf78';
               const tier = getBastionTier(b);
-              const castleImg = getCastleImage(tier, ownerColor, accent);
+              const castleImg = getCastleImage(tier);
+              const mult = tier === 3 ? 1.82 : tier === 2 ? 1.7 : 1.56;
               if (castleImg) {
-                const cw = tileSize * 1.48;
-                const ch = tileSize * 1.32;
-                ctx.drawImage(castleImg, px + tileSize / 2 - cw / 2, py + tileSize * 0.92 - ch, cw, ch);
+                const cw = tileSize * mult;
+                const ch = tileSize * mult;
+                ctx.drawImage(castleImg, px + tileSize / 2 - cw / 2, py + tileSize * 0.98 - ch * 0.84, cw, ch);
               }
 
-              // Subtle animated chimney smoke for lively castles
-              const smokeY = ((ts * 0.014) % 18);
-              ctx.fillStyle = `rgba(244, 240, 232, ${Math.max(0, 0.35 - smokeY * 0.018)})`;
+              // Fluttering kingdom-colored heraldic pennant atop the high keep
+              drawPennant(
+                ctx,
+                px + tileSize * (tier === 3 ? 0.56 : tier === 2 ? 0.6 : 0.54),
+                py + tileSize * (tier === 3 ? -0.34 : tier === 2 ? -0.32 : -0.18),
+                Math.max(14, tileSize * 0.25),
+                ownerColor,
+                accent,
+                wavePhase * 3.2 + x
+              );
+
+              // Subtle animated hearth smoke
+              const smokeY = (ts * 0.015) % 22;
+              ctx.fillStyle = `rgba(235, 228, 214, ${Math.max(0, 0.30 - smokeY * 0.013)})`;
               ctx.beginPath();
-              ctx.arc(px + tileSize * 0.62, py - tileSize * 0.1 - smokeY, 3 + smokeY * 0.15, 0, Math.PI * 2);
+              ctx.arc(px + tileSize * 0.34, py - tileSize * 0.06 - smokeY, 3 + smokeY * 0.16, 0, Math.PI * 2);
               ctx.fill();
 
-              // Gold-trimmed parchment banner ribbon
-              if (cam.zoom >= 0.58) {
-                ctx.font = `700 ${Math.max(10, Math.round(tileSize * 0.17))}px Cinzel, serif`;
-                const tw = ctx.measureText(b.name).width + 26;
+              // Obsidian-oak & burnished-gold nameplate ribbon
+              if (cam.zoom >= 0.56) {
+                ctx.font = `700 ${Math.max(10, Math.round(tileSize * 0.165))}px Cinzel, Georgia, serif`;
+                const tw = ctx.measureText(b.name).width + 28;
                 const bx = px + tileSize / 2 - tw / 2;
-                const by = py + tileSize - 4;
-                const bh = Math.max(16, tileSize * 0.25);
+                const by = py + tileSize - 3;
+                const bh = Math.max(17, tileSize * 0.25);
 
-                ctx.fillStyle = '#24170c';
+                ctx.fillStyle = 'rgba(24, 15, 8, 0.92)';
                 ctx.strokeStyle = accent;
                 ctx.lineWidth = 1.6;
                 ctx.beginPath();
@@ -750,7 +580,6 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 ctx.fill();
                 ctx.stroke();
 
-                // Population crest circle on left
                 ctx.fillStyle = ownerColor;
                 ctx.beginPath();
                 ctx.arc(bx + bh * 0.5, by + bh * 0.5, bh * 0.44, 0, Math.PI * 2);
@@ -762,18 +591,57 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 ctx.textBaseline = 'middle';
                 ctx.fillText(String(b.colonists.length), bx + bh * 0.5, by + bh * 0.53);
 
-                // Bastion name
-                ctx.font = `700 ${Math.max(10, Math.round(tileSize * 0.165))}px Cinzel, serif`;
+                ctx.font = `700 ${Math.max(10, Math.round(tileSize * 0.16))}px Cinzel, Georgia, serif`;
                 ctx.textAlign = 'left';
                 ctx.fillStyle = '#f8e6be';
-                ctx.fillText(b.name, bx + bh + 3, by + bh * 0.53);
+                ctx.fillText(b.name, bx + bh + 4, by + bh * 0.53);
               }
             }
           }
         }
       }
 
-      // PASS 5: Illustrated Characters & Ships
+      // PASS 4: Organic Aged-Vellum Parchment Fog-of-War & Visibility Shading
+      ctx.drawImage(fog, cam.x, cam.y, worldW, worldH);
+
+      for (let y = startRow; y <= endRow; y++) {
+        for (let x = startCol; x <= endCol; x++) {
+          const tile: Tile = s.tiles[y][x];
+          if (!tile.explored) continue;
+          const px = cam.x + x * tileSize;
+          const py = cam.y + y * tileSize;
+          if (!tile.visible) {
+            ctx.fillStyle = 'rgba(32, 22, 12, 0.28)';
+            ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
+          }
+          if (reachable.has(`${x},${y}`)) {
+            ctx.strokeStyle = disembarkRef.current ? '#74e88e' : '#f7d87c';
+            ctx.fillStyle = disembarkRef.current
+              ? 'rgba(116, 232, 142, 0.22)'
+              : 'rgba(247, 216, 124, 0.19)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.roundRect(px + 3, py + 3, tileSize - 6, tileSize - 6, 8);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Soft drifting cloud shadows
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      ctx.fillStyle = '#091118';
+      for (let i = 0; i < 6; i++) {
+        const cx = ((ts * 0.011 * (1 + i * 0.16) + i * 320) % (rect.width + 440)) - 220;
+        const cy = (i * 195 + 60) % Math.max(200, rect.height);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 138 + i * 16, 54 + (i % 3) * 14, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // PASS 5: 3D Tall Ships & Sculpted Burnished-Gold D&D Unit Tokens
       for (const u of s.units) {
         if (u.location !== 'map' || u.aboardShipId) continue;
         const tile = s.tiles[u.y]?.[u.x];
@@ -786,85 +654,119 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
           u.owner === 'royal' ? '#7d1e24' :
           s.rivals.find((r) => r.id === u.owner)?.color ?? '#555';
         const accent = u.owner === s.config.kingdomId ? playerK.accent : '#f2cf78';
+        const isShip = UNIT_DEFS[u.type].isShip;
+        const bob = isShip ? Math.sin(wavePhase * 1.8 + u.x) * 2.5 : 0;
 
-        // Selected unit glowing pedestal ring
+        // Pulsing golden tactical pedestal aura when selected
         if (u.id === s.selectedUnitId) {
+          const pulse = 0.22 + Math.sin(wavePhase * 3.1) * 0.08;
           ctx.strokeStyle = '#ffe58f';
-          ctx.fillStyle = `rgba(255, 224, 128, ${0.18 + Math.sin(wavePhase * 3) * 0.08})`;
-          ctx.lineWidth = 2.8;
+          ctx.fillStyle = `rgba(255, 224, 128, ${pulse})`;
+          ctx.lineWidth = 2.6;
           ctx.beginPath();
-          ctx.ellipse(px, py + tileSize * 0.12, tileSize * 0.44, tileSize * 0.25, 0, 0, Math.PI * 2);
+          ctx.ellipse(px, py + tileSize * (isShip ? 0.16 : 0.04), tileSize * 0.45, tileSize * (isShip ? 0.24 : 0.42), 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
 
-        const sprite = getUnitImage(u.type, color, accent);
-        const bob = UNIT_DEFS[u.type].isShip ? Math.sin(wavePhase * 1.8 + u.x) * 2.5 : 0;
-        if (sprite) {
-          const us = tileSize * 1.06;
-          ctx.drawImage(sprite, px - us / 2, py - us * 0.58 + bob, us, us);
+        const sprite = getUnitImage(u.type);
+        if (isShip) {
+          // Soft water wake ellipse beneath ship hull
+          ctx.save();
+          ctx.strokeStyle = 'rgba(220, 245, 250, 0.38)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(px, py + tileSize * 0.2 + bob * 0.4, tileSize * 0.36, tileSize * 0.11, 0, 0.15, Math.PI - 0.15);
+          ctx.stroke();
+          ctx.restore();
+          if (sprite) {
+            const ss = tileSize * 1.24;
+            ctx.drawImage(sprite, px - ss / 2, py - ss * 0.62 + bob, ss, ss);
+          }
+          drawPennant(ctx, px + tileSize * 0.05, py - tileSize * 0.46 + bob, Math.max(10, tileSize * 0.18), color, accent, wavePhase * 3.6 + u.x);
+        } else {
+          // Subtle kingdom-colored halo ring beneath sculpted bronze D&D token
+          const tr = tileSize * 0.42;
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(2.5, tileSize * 0.05);
+          ctx.beginPath();
+          ctx.arc(px, py - tileSize * 0.04, tr, 0, Math.PI * 2);
+          ctx.stroke();
+          if (sprite) {
+            const ts2 = tileSize * 0.88;
+            ctx.drawImage(sprite, px - ts2 / 2, py - ts2 / 2 - tileSize * 0.04, ts2, ts2);
+          }
+          ctx.restore();
         }
 
-        // Passenger badge on ships
+        // Passenger count seal on ships
         const pax = getPassengers(s, u.id).length;
         if (pax > 0) {
           ctx.fillStyle = accent;
           ctx.strokeStyle = '#24170c';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(px - tileSize * 0.28, py - tileSize * 0.3 + bob, tileSize * 0.13, 0, Math.PI * 2);
+          ctx.arc(px - tileSize * 0.3, py - tileSize * 0.28 + bob, tileSize * 0.135, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#201207';
           ctx.font = `bold ${Math.round(tileSize * 0.15)}px Inter, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(String(pax), px - tileSize * 0.28, py - tileSize * 0.29 + bob);
+          ctx.fillText(String(pax), px - tileSize * 0.3, py - tileSize * 0.27 + bob);
         }
 
-        // Movement ready emerald gem
+        // Movement-ready emerald gem pip
         if (u.owner === s.config.kingdomId && u.moves > 0) {
           ctx.fillStyle = u.fortified ? '#cbd5e1' : '#5ef284';
           ctx.strokeStyle = '#13301b';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(px + tileSize * 0.28, py - tileSize * 0.3 + bob, tileSize * 0.085, 0, Math.PI * 2);
+          ctx.arc(px + tileSize * 0.3, py - tileSize * 0.28 + bob, tileSize * 0.088, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
 
-        // HP bar if damaged
+        // Compact HP bar if damaged
         if (u.hp < u.maxHp) {
-          const w = tileSize * 0.58;
-          ctx.fillStyle = 'rgba(0,0,0,0.7)';
-          ctx.fillRect(px - w / 2, py + tileSize * 0.32, w, 4.5);
+          const w = tileSize * 0.6;
+          ctx.fillStyle = 'rgba(0,0,0,0.75)';
+          ctx.fillRect(px - w / 2, py + tileSize * 0.36, w, 4.5);
           ctx.fillStyle = u.hp / u.maxHp > 0.45 ? '#6ad46e' : '#e0584d';
-          ctx.fillRect(px - w / 2, py + tileSize * 0.32, w * (u.hp / u.maxHp), 4.5);
+          ctx.fillRect(px - w / 2, py + tileSize * 0.36, w * (u.hp / u.maxHp), 4.5);
         }
       }
 
-      // Eastern Old World golden nautical line
+      // Eastern Old World golden route inscription
       const edgeX = cam.x + (s.width - 1.0) * tileSize;
       if (edgeX > 0 && edgeX < rect.width + 60) {
         ctx.save();
         ctx.translate(edgeX, Math.max(120, rect.height / 2));
         ctx.rotate(-Math.PI / 2);
-        ctx.font = '700 13px Cinzel, serif';
-        ctx.fillStyle = 'rgba(242, 207, 120, 0.85)';
+        ctx.font = '700 13px Cinzel, Georgia, serif';
+        ctx.fillStyle = 'rgba(232, 198, 118, 0.84)';
         ctx.textAlign = 'center';
         ctx.fillText('← ROUTE DE L’ANCIEN CONTINENT →', 0, 0);
         ctx.restore();
       }
 
-      // Subtle dark map frame vignette
-      const grad = ctx.createRadialGradient(rect.width / 2, rect.height / 2, Math.min(rect.width, rect.height) * 0.35, rect.width / 2, rect.height / 2, Math.max(rect.width, rect.height) * 0.72);
+      // Warm chiaroscuro frame vignette
+      const grad = ctx.createRadialGradient(
+        rect.width / 2,
+        rect.height / 2,
+        Math.min(rect.width, rect.height) * 0.34,
+        rect.width / 2,
+        rect.height / 2,
+        Math.max(rect.width, rect.height) * 0.74
+      );
       grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(1, 'rgba(12, 8, 4, 0.36)');
+      grad.addColorStop(1, 'rgba(12, 8, 4, 0.44)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, rect.width, rect.height);
 
       ctx.restore();
-      if (miniOpen) renderMinimap(s, rect);
+      if (miniOpen) renderMinimap(s, rect, atlas, fog);
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
@@ -995,13 +897,12 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
         }}
       />
 
-      {/* Interactive Cartographic Minimap */}
       <div className="minimap-wrap">
         {miniOpen && (
           <canvas
             ref={miniRef}
-            width={168}
-            height={118}
+            width={176}
+            height={124}
             onClick={handleMinimapClick}
             className="minimap-canvas"
             title="Cliquez pour naviguer sur la carte"
